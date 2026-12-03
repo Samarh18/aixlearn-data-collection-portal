@@ -90,3 +90,15 @@
 .tkstrip .howto p{padding:4px 14px 6px;border-inline-start:2px solid var(--accent);margin:4px 4px 0}
 .reqhint{font-size:13px}
 @media (max-width:760px){.tk-icon{width:68px}.tk-icon svg{width:28px;height:28px}.tk-body{padding:14px 16px}.tk-count{font-size:26px}}
+
+/* upload: the marker requirement and the recommended prompt stand out from the rest */
+.tag{display:inline-block;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;border-radius:999px;padding:1px 10px;background:var(--accent);color:var(--surface);vertical-align:1px}
+#shell:lang(he) .tag,#shell:lang(ar) .tag{letter-spacing:0;font-size:12.5px;text-transform:none}
+.must{display:flex;flex-direction:column;align-items:flex-start;gap:8px;background:var(--accent-soft);border-inline-start:5px solid var(--accent);border-radius:10px;padding:14px 16px}
+.must p{margin:0;font-size:16px;font-weight:600}
+.must code{font-weight:700;font-size:.95em;background:var(--surface);border-color:var(--accent);color:var(--accent)}
+.must pre{margin:0;align-self:stretch;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:8px;font:13px/1.6 var(--code);white-space:pre-wrap;unicode-bidi:plaintext;font-weight:400}
+.must .warn{font-size:14px;font-weight:600;color:var(--bad)}
+.howto li.rec{list-style-position:inside;background:var(--accent-soft);border-radius:8px;padding:10px 12px;margin-inline-start:-12px}
+.howto li.rec>span{font-weight:600}
+.howto li.rec small{display:block;margin-top:6px;font-size:13px;font-weight:400;color:var(--fg)}

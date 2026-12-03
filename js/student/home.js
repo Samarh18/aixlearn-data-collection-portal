@@ -3,11 +3,12 @@
 const mk=r=>esc(r).replace("{u}",'<code dir="ltr">User:</code>').replace("{a}",'<code dir="ltr">AI:</code>');
 const fileSection=()=>`<section class="filesec">
  <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}</h3><p class="muted">${t("fileIntro")}</p></div></div>
- <ul class="reqs">${T[lang].reqs.map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}</ul>
+ <div class="must"><span class="tag">${t("reqTag")}</span><p>${mk(T[lang].reqs[1])}</p><pre dir="ltr">${esc(t("reqSample"))}</pre><p class="warn">${t("reqNoMarkers")}</p></div>
+ <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}</ul>
  <label class="filepick"><input type="file" id="up-file" accept=".txt,text/plain"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-fname" class="muted">${esc(pendingFile?pendingFile.name:t("noFileChosen"))}</span></label>
  <div id="up-file-status" role="status" hidden></div>
  <details class="howto"><summary>${t("howFile")}</summary>
-  <ol>${T[lang].howSteps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
+  <ol>${T[lang].howSteps.map((x,i)=>i===1?`<li class="rec"><span>${esc(x)} <span class="tag">${t("tagRec")}</span></span><small>${t("promptNote")}</small></li>`:`<li>${esc(x)}</li>`).join("")}</ol>
   <div class="promptbox"><div class="promptbar"><span>${t("promptLabel")}</span><button class="btn ghost small" id="copy-prompt">${COPY_ICON}<span>${t("copyPrompt")}</span></button></div><pre id="prompt-text" dir="ltr">${esc(PROMPT)}</pre></div>
   <div class="examples"><h4>${t("examplesTitle")}</h4>
    <div class="exgrid">${T[lang].examples.map(e=>`<figure class="ex"><figcaption>${CHECK_ICON}<span>${esc(e[0])}</span></figcaption><pre>${esc(e[1])}</pre></figure>`).join("")}</div>
