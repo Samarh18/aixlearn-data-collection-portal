@@ -5,6 +5,7 @@ const fileSection=()=>`<section class="filesec">
  <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}</h3><p class="muted">${t("fileIntro")}</p></div></div>
  <ul class="reqs">${T[lang].reqs.map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}</ul>
  <label class="filepick"><input type="file" id="up-file" accept=".txt,text/plain"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-fname" class="muted">${esc(pendingFile?pendingFile.name:t("noFileChosen"))}</span></label>
+ <div id="up-file-status" role="status" hidden></div>
  <details class="howto"><summary>${t("howFile")}</summary>
   <ol>${T[lang].howSteps.map(x=>`<li>${esc(x)}</li>`).join("")}</ol>
   <div class="promptbox"><div class="promptbar"><span>${t("promptLabel")}</span><button class="btn ghost small" id="copy-prompt">${COPY_ICON}<span>${t("copyPrompt")}</span></button></div><pre id="prompt-text" dir="ltr">${esc(PROMPT)}</pre></div>
@@ -31,11 +32,20 @@ const pdfSection=show=>`<section class="pdfsec" id="up-pdf-wrap" ${show?"":"hidd
  <span class="ticket big">${TICKET_ICON}<span>${esc(t("pdfBadge"))}</span></span>
  <label class="filepick"><input type="file" id="up-pdf"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-pdfname" class="muted">${esc(pendingPdf?pendingPdf.name:t("noFileChosen"))}</span></label>
  <div class="row" id="up-pdf-state" hidden><span class="muted" id="up-pdf-counted">${esc(t("pdfCounted"))}</span><button type="button" class="linkbtn" id="up-pdf-remove">${esc(t("partnerRemove"))}</button></div>
- <div id="up-pdf-err" class="result err" role="alert" hidden></div>
+ <div id="up-pdf-ok" class="result ok" role="status" hidden><b>${esc(t("pdfValid"))}</b></div>
+ <div id="up-pdf-err" role="alert" hidden></div>
 </section>`;
 // File name, "already counted" line and the extra-ticket badge all follow pendingPdf.
 function showPdf(){const name=$("#up-pdfname");if(!name)return;const counted=!!pendingPdf&&pdfCounted(S.me.pid,pendingPdf.id);
- name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
+ name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-ok").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
+// Checks run the moment a file is chosen, not on Submit. A file that fails is not attached.
+function fileStatus(kind,html){const e=$("#up-file-status");e.className=kind==="check"?"note":"result "+kind;e.innerHTML=html;e.hidden=false}
+function acceptFile(name,text){
+ $(".filesec .filepick").classList.remove("invalid");
+ let v=validate(name,text);if(v.ok&&isDuplicate(text))v={ok:false,key:"vDup"};
+ if(!v.ok){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(v.key))}`);return}
+ pendingFile={name,text};$("#up-fname").textContent=name;
+ fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
 function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
 function homeView(){
  const mine=submissions.filter(s=>s.pid===S.me.pid);
@@ -100,17 +110,19 @@ function bindUploadForm(){
   S.uploadDraft={partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
  bindCoursePicker();bindPartners();
  $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;showPdf();$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
- $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f){pendingFile=null;return}const fr=new FileReader();fr.onload=()=>{pendingFile={name:f.name,text:fr.result};$("#up-fname").textContent=f.name};fr.readAsText(f,"utf-8")};
- const setPdf=(name,size,body)=>{const r=validatePdf(name,body.slice(0,5)),er=$("#up-pdf-err");$("#up-pdf-wrap .filepick").classList.remove("invalid");
-  if(!r.ok){pendingPdf=null;showPdf();er.textContent=t(r.key,{f:"\u2068"+name+"\u2069"});er.hidden=false;return}
-  er.hidden=true;pendingPdf={name,size,id:fileId(body)};showPdf()};
- $("#up-pdf").onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);fr.readAsText(f,"latin1");e.target.value=""};
+ $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f)return;fileStatus("check",esc(t("fileChecking")));const fr=new FileReader();fr.onload=()=>acceptFile(f.name,fr.result);fr.readAsText(f,"utf-8");e.target.value=""};
+ if(pendingFile){const v=validate(pendingFile.name,pendingFile.text);if(v.ok)fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
+ const pdfMsg=(kind,text)=>{const e=$("#up-pdf-err");e.className=kind==="check"?"note":"result err";e.textContent=text;e.hidden=false};
+ const setPdf=(name,size,body)=>{const r=validatePdf(name,body.slice(0,5));$("#up-pdf-wrap .filepick").classList.remove("invalid");
+  if(!r.ok){pendingPdf=null;showPdf();pdfMsg("err",t(r.key,{f:"\u2068"+name+"\u2069"}));return}
+  $("#up-pdf-err").hidden=true;pendingPdf={name,size,id:fileId(body)};showPdf()};
+ $("#up-pdf").onchange=e=>{const f=e.target.files[0];if(!f)return;pdfMsg("check",t("fileChecking"));const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);fr.readAsText(f,"latin1");e.target.value=""};
  $("#up-pdf-remove").onclick=()=>{pendingPdf=null;showPdf()};
  $("#up-sample-pdf").onclick=()=>{setPdf("assignment_sample.pdf",184320,"%PDF-sample");toast(t("sampleAttached",{f:"assignment_sample.pdf"}))};
  showPdf();
- $("#up-sample-ok").onclick=()=>{$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"bayes_chat.txt",text:SAMPLE_OK+`\nUser: sample ${++sampleSeq}\nAI: ok`};$("#up-fname").textContent="bayes_chat.txt";toast(t("sampleAttached",{f:"bayes_chat.txt"}))};
- $("#up-sample-bad").onclick=()=>{$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"my_notes.txt",text:SAMPLE_BAD};$("#up-fname").textContent="my_notes.txt";toast(t("sampleAttached",{f:"my_notes.txt"}))};
- $("#up-sample-dup").onclick=()=>{const x=submissions.filter(s=>s.ok).pop();if(!x)return;$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"same_chat.txt",text:x.text};$("#up-fname").textContent="same_chat.txt";toast(t("sampleAttached",{f:"same_chat.txt"}))};
+ $("#up-sample-ok").onclick=()=>acceptFile("bayes_chat.txt",SAMPLE_OK+`\nUser: sample ${++sampleSeq}\nAI: ok`);
+ $("#up-sample-bad").onclick=()=>acceptFile("my_notes.txt",SAMPLE_BAD);
+ $("#up-sample-dup").onclick=()=>{const x=submissions.filter(s=>s.ok).pop();if(x)acceptFile("same_chat.txt",x.text)};
  $("#up-submit").onclick=()=>{const e=$("#up-err");save();const d=S.uploadDraft;const miss=[];const ex=d.purpose==="Exam prep";
   const bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(d.course,$("#up-course"),t("mCourse"));need(d.course!==OTHER||d.courseOther,$("#up-course-other"),t("mOther"));
