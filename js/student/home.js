@@ -13,7 +13,7 @@ const fileSection=()=>`<section class="filesec">
    <p class="muted notacc">${t("notAccepted")}</p>
   </div>
  </details>
- <div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="up-sample-ok">${t("sampleOk")}</button><button class="btn ghost small" id="up-sample-bad">${t("sampleBad")}</button><button class="btn ghost small" id="up-sample-pdf" ${S.uploadDraft.purpose==="Assignment"?"":"hidden"}>${t("sampleOkPdf")}</button></div></div>
+ <div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="up-sample-ok">${t("sampleOk")}</button><button class="btn ghost small" id="up-sample-bad">${t("sampleBad")}</button><button class="btn ghost small" id="up-sample-dup">${t("sampleDup")}</button><button class="btn ghost small" id="up-sample-pdf" ${S.uploadDraft.purpose==="Assignment"?"":"hidden"}>${t("sampleOkPdf")}</button></div></div>
 </section>`;
 const partnerRow=(v="")=>`<div class="prow"><input type="email" class="partner-email" dir="ltr" maxlength="100" autocomplete="off" placeholder="name@campus.technion.ac.il" aria-label="${esc(t("partnerEmail"))}" value="${esc(v)}"><button type="button" class="iconbtn prm" aria-label="${esc(t("partnerRemove"))}" title="${esc(t("partnerRemove"))}">${X_ICON}</button></div>`;
 const partnerFields=(show,list)=>`<div class="partners" id="up-partner-email-wrap" ${show?"":"hidden"}><span class="lt">${esc(t("partnerEmail"))}${STAR}</span><div id="up-partners">${(list&&list.length?list:[""]).map(partnerRow).join("")}</div><span class="hint">${esc(t("emailHint"))}</span><button type="button" class="linkbtn" id="up-partner-add">+ ${esc(t("partnerAdd"))}</button></div>`;
@@ -30,8 +30,12 @@ const pdfSection=show=>`<section class="pdfsec" id="up-pdf-wrap" ${show?"":"hidd
  <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("pdfLabel")} <span class="muted">${t("opt")}</span></h3><p>${t("pdfIntro")}</p></div></div>
  <span class="ticket big">${TICKET_ICON}<span>${esc(t("pdfBadge"))}</span></span>
  <label class="filepick"><input type="file" id="up-pdf"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-pdfname" class="muted">${esc(pendingPdf?pendingPdf.name:t("noFileChosen"))}</span></label>
+ <div class="row" id="up-pdf-state" hidden><span class="muted" id="up-pdf-counted">${esc(t("pdfCounted"))}</span><button type="button" class="linkbtn" id="up-pdf-remove">${esc(t("partnerRemove"))}</button></div>
  <div id="up-pdf-err" class="result err" role="alert" hidden></div>
 </section>`;
+// File name, "already counted" line and the extra-ticket badge all follow pendingPdf.
+function showPdf(){const name=$("#up-pdfname");if(!name)return;const counted=!!pendingPdf&&pdfCounted(S.me.pid,pendingPdf.id);
+ name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
 function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
 function homeView(){
  const mine=submissions.filter(s=>s.pid===S.me.pid);
@@ -42,7 +46,11 @@ function homeView(){
  return `<div class="stack">
   <h2>${t("uploadTitle")}</h2>
   <div class="split">
-   <div class="panel stack" style="min-width:0">
+   ${LR&&LR.ok?`<div class="panel stack" style="min-width:0">
+    <div class="result ok" role="status"><b>${t("fileAccepted")}</b>${esc(t("acceptedMsg",{t:LR.turns,tp:tp(LR.tickets),x:LR.pdf?t("pdfEarned"):""}))}</div>
+    <div class="row"><button class="btn" id="up-again">${t("againSame")}</button><button class="btn ghost" id="up-new">${t("againNew")}</button></div>
+   </div>`:`<div class="panel stack" style="min-width:0">
+    ${S.reused?`<div class="note">${esc(t("reusedNote"))}</div>`:""}
     <label class="f"><span class="lt">${esc(q("q_course"))}${STAR}</span><span class="ctl">${courseSelect(d.course,d.courseOther)}</span><span class="hint"></span></label>
     <label class="f"><span class="lt">${esc(q("q_tool"))}${STAR}</span><span class="ctl">${selO("up-tool","q_tool",d.tool,d.toolOther)}</span><span class="hint"></span></label>
     <label class="f"><span class="lt">${esc(q("q_purpose"))}${STAR}</span><span class="ctl">${selO("up-purpose","q_purpose",d.purpose,d.purposeOther)}</span><span class="hint"></span></label>
@@ -50,13 +58,13 @@ function homeView(){
     <label class="f" id="up-reason-wrap" ${moedB?"":"hidden"}><span class="lt">${esc(q("q_reason"))}${STAR}</span><span class="ctl">${selO("up-reason","q_reason",d.reason,d.reasonOther)}</span><span class="hint"></span></label>
     <label class="f" id="up-partner-wrap" ${d.purpose==="Assignment"?"":"hidden"}><span class="lt">${esc(q("q_partner"))}${STAR}</span><span class="ctl"><select id="up-partner">${optsQ("q_partner",d.partner)}</select></span><span class="hint">${esc(t("partnerHint"))}</span></label>
     ${partnerFields(d.purpose==="Assignment"&&d.partner==="Yes",d.partnerEmails)}
-    ${customFields("Each upload",{})}
+    ${customFields("Each upload",d.custom||{})}
     ${pdfSection(d.purpose==="Assignment")}
     ${fileSection()}
     <div id="up-err" class="result err" hidden></div>
-    ${LR?`<div class="result ${LR.ok?"ok":"err"}"><b>${t(LR.ok?"fileAccepted":"fileRejected")}</b>${esc(LR.ok?t("acceptedMsg",{t:LR.turns,tp:tp(LR.tickets),x:LR.pdf?t("pdfEarned"):""}):t(LR.key))}</div>`:""}
+    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key))}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
-   </div>
+   </div>`}
    <div class="stack" style="min-width:0">
     <div class="panel stack"><h3>${t("haveNow")}</h3><span class="ticket big">${esc(t("inDraw",{tp:tp(n)}))}</span><p class="muted" style="font-size:13.5px">${t("howTickets")}</p></div>
     ${contactHtml()}
@@ -83,20 +91,23 @@ function homeView(){
   </div></div>
  </div>`;
 }
-function bindHome(){
+function bindUploadForm(){
  const save=()=>{const pu=$("#up-purpose").value,ex=pu==="Exam prep",mo=ex?$("#up-moed").value:"";
   const co=$("#up-course").dataset.value;const pa=pu==="Assignment"?$("#up-partner").value:"";
   S.uploadDraft={partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
  bindCoursePicker();bindPartners();
- $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;$("#up-pdfname").textContent=t("noFileChosen");$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
+ $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;showPdf();$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
  $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f){pendingFile=null;return}const fr=new FileReader();fr.onload=()=>{pendingFile={name:f.name,text:fr.result};$("#up-fname").textContent=f.name};fr.readAsText(f,"utf-8")};
- const setPdf=(name,size,head)=>{const r=validatePdf(name,head),er=$("#up-pdf-err");$("#up-pdf-wrap .filepick").classList.remove("invalid");
-  if(!r.ok){pendingPdf=null;$("#up-pdfname").textContent=t("noFileChosen");er.textContent=t(r.key,{f:"\u2068"+name+"\u2069"});er.hidden=false;return}
-  er.hidden=true;pendingPdf={name,size};$("#up-pdfname").textContent=name};
- $("#up-pdf").onchange=e=>{const f=e.target.files[0];if(!f){pendingPdf=null;$("#up-pdfname").textContent=t("noFileChosen");return}const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);fr.readAsText(f.slice(0,5),"latin1");e.target.value=""};
- $("#up-sample-pdf").onclick=()=>{setPdf("assignment_sample.pdf",184320,"%PDF-");toast(t("sampleAttached",{f:"assignment_sample.pdf"}))};
- $("#up-sample-ok").onclick=()=>{$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"bayes_chat.txt",text:SAMPLE_OK};$("#up-fname").textContent="bayes_chat.txt";toast(t("sampleAttached",{f:"bayes_chat.txt"}))};
+ const setPdf=(name,size,body)=>{const r=validatePdf(name,body.slice(0,5)),er=$("#up-pdf-err");$("#up-pdf-wrap .filepick").classList.remove("invalid");
+  if(!r.ok){pendingPdf=null;showPdf();er.textContent=t(r.key,{f:"\u2068"+name+"\u2069"});er.hidden=false;return}
+  er.hidden=true;pendingPdf={name,size,id:fileId(body)};showPdf()};
+ $("#up-pdf").onchange=e=>{const f=e.target.files[0];if(!f)return;const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);fr.readAsText(f,"latin1");e.target.value=""};
+ $("#up-pdf-remove").onclick=()=>{pendingPdf=null;showPdf()};
+ $("#up-sample-pdf").onclick=()=>{setPdf("assignment_sample.pdf",184320,"%PDF-sample");toast(t("sampleAttached",{f:"assignment_sample.pdf"}))};
+ showPdf();
+ $("#up-sample-ok").onclick=()=>{$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"bayes_chat.txt",text:SAMPLE_OK+`\nUser: sample ${++sampleSeq}\nAI: ok`};$("#up-fname").textContent="bayes_chat.txt";toast(t("sampleAttached",{f:"bayes_chat.txt"}))};
  $("#up-sample-bad").onclick=()=>{$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"my_notes.txt",text:SAMPLE_BAD};$("#up-fname").textContent="my_notes.txt";toast(t("sampleAttached",{f:"my_notes.txt"}))};
+ $("#up-sample-dup").onclick=()=>{const x=submissions.filter(s=>s.ok).pop();if(!x)return;$(".filesec .filepick").classList.remove("invalid");pendingFile={name:"same_chat.txt",text:x.text};$("#up-fname").textContent="same_chat.txt";toast(t("sampleAttached",{f:"same_chat.txt"}))};
  $("#up-submit").onclick=()=>{const e=$("#up-err");save();const d=S.uploadDraft;const miss=[];const ex=d.purpose==="Exam prep";
   const bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(d.course,$("#up-course"),t("mCourse"));need(d.course!==OTHER||d.courseOther,$("#up-course-other"),t("mOther"));
@@ -107,14 +118,19 @@ function bindHome(){
     need(v!==me,el,t("mPartnerSelf"));if(v!==me)need(isTechnion(v),el,t("mPartnerEmail"));need(!v||d.partnerEmails.indexOf(v)===i,el,t("mPartnerDup"))})}}
   if(ex)need(d.moed,$("#up-moed"),t("mMoed"));
   if(d.moed==="Moed B"){need(d.reason,$("#up-reason"),t("mReason"));need(!otherMissing("up-reason"),$("#up-reason-other"),t("mOther"))}
-  const cust=readCustom("Each upload",need);
+  const cust=readCustom("Each upload",need);d.custom=cust;
   need(pendingFile,$(".filesec .filepick"),t("mFile"));
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
-  const v=validate(pendingFile.name,pendingFile.text);const num=d.course===OTHER?"other":d.course;
+  let v=validate(pendingFile.name,pendingFile.text);if(v.ok&&isDuplicate(pendingFile.text))v={ok:false,key:"vDup"};const num=d.course===OTHER?"other":d.course;
   if(!v.ok){S.lastResult={ok:false,key:v.key};render();return}
-  const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size};
-  submissions.push(s);S.lastResult={ok:true,turns:v.turns,tickets:ticketsFor(s),pdf:!!s.pdf};S.uploadDraft={};pendingFile=null;pendingPdf=null;render()};
+  const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size,id:pendingPdf.id};
+  submissions.push(s);S.lastResult={ok:true,turns:v.turns,tickets:ticketsFor(s),pdf:earnsPdf(s)};S.lastDetails={draft:{...d},pdf:s.pdf?pendingPdf:null};S.reused=false;S.uploadDraft={};pendingFile=null;pendingPdf=null;render()};
+}
+function bindHome(){
+ if($("#up-submit"))bindUploadForm();
+ else{const again=reuse=>{const d=reuse?S.lastDetails:null;S.uploadDraft=d?{...d.draft}:{};pendingPdf=d?d.pdf:null;pendingFile=null;S.reused=!!d;S.lastResult=null;render();window.scrollTo({top:0})};
+  $("#up-again").onclick=()=>again(true);$("#up-new").onclick=()=>again(false)}
  const md=$("#wd-modal");let back=null;
  const closeMd=()=>{md.hidden=true;if(back)back.focus()};
  const openMd=(btn,q,body,yes,act)=>{back=btn;$("#wd-q").textContent=q;$("#wd-body").textContent=body;$("#wd-yes").textContent=yes;$("#wd-yes").onclick=act;md.hidden=false;$("#wd-cancel").focus()};

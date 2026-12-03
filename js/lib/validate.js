@@ -18,3 +18,8 @@ function validatePdf(name,head){
  if(!/\.pdf$/i.test(name)||!/^%PDF-/.test(head))return{ok:false,key:"vNotPdf"};
  return{ok:true};
 }
+// A conversation counts as a duplicate across all students. Spacing and line breaks are ignored.
+const normText=s=>s.replace(/\s+/g," ").trim();
+const isDuplicate=text=>{const n=normText(text);return submissions.some(s=>s.ok&&normText(s.text)===n)};
+// Identity of a PDF's content, so the same file earns its ticket only once.
+function fileId(s){let h=2166136261;for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619);return s.length+":"+(h>>>0)}

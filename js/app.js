@@ -31,7 +31,7 @@ function render(){
    <button data-nav="profile" ${S.step==="profile"?'aria-current="page"':""}>${USER_ICON}<span>${esc(t("editProfile"))}</span></button>`:""}
    <button id="st-out">${OUT_ICON}<span>${esc(t("backToSignin"))}</span></button></div>`;
  if($("#st-out"))$("#st-out").onclick=()=>{S=fresh();S.step="signin";pendingFile=null;pendingPdf=null;render();window.scrollTo({top:0})};
- document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.step=b.dataset.nav;render();window.scrollTo({top:0})});
+ document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.lastDetails=null;S.reused=false;S.step=b.dataset.nav;render();window.scrollTo({top:0})});
  const note=$("#reqnote");note.hidden=view!=="student"||S.step==="landing";
  note.firstElementChild.innerHTML=note.hidden?"":esc(t("reqNote")).replace("*",STAR);
  if(view==="student"){$("#app").innerHTML=renderStudent();bindStudent()}
