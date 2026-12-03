@@ -4,3 +4,6 @@ node_modules/
 *.csv
 .env
 .env.*
+
+# Local project notes (not for the public repo)
+docs/project-notes.md
