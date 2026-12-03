@@ -10,7 +10,7 @@ let questions=[
  {id:"q_moed",scope:"Each upload",retired:false,text:{he:"לאיזה מועד שייך הקובץ?",ar:"لأي موعد امتحان يعود هذا الملف؟",en:"Which exam period is this file for?"}},
  {id:"q_reason",scope:"Each upload",retired:false,text:{he:"אם זה מועד ב׳, למה ניגשתם אליו?",ar:"إذا كان موعد ب، لماذا تقدّمت له؟",en:"If Moed B, why did you take it?"}},
  {id:"q_purpose",scope:"Each upload",retired:false,text:{he:"לאיזו מטרה השתמשתם בשיחה?",ar:"لأي غرض استخدمت المحادثة؟",en:"What did you use the conversation for?"}},
- {id:"q_partner",scope:"Each upload",retired:false,text:{he:"האם הגשתם את המטלה הזו יחד עם סטודנטים נוספים?",ar:"هل سلّمت هذه المهمة مع طلاب آخرين؟",en:"Did you submit this assignment together with other students?"}},
+ {id:"q_partner",scope:"Each upload",retired:false,text:{he:"האם זו הגשה משותפת?",ar:"هل هذا تسليم مشترك؟",en:"Is this a joint submission?"}},
 ];
 const CORE_TYPES={q_year:"choice",q_faculty:"choice",q_gpa:"number",q_prev:"choice",q_course:"course",q_tool:"choice",q_moed:"choice",q_purpose:"choice",q_partner:"choice",q_reason:"choice"};
 const CORE_LISTS={q_year:YEARS,q_faculty:FACULTIES,q_prev:["Yes","No"],q_tool:TOOLS,q_moed:["Moed A","Moed B"],q_purpose:PURPOSES,q_partner:["Yes","No"],q_reason:REASONS};
