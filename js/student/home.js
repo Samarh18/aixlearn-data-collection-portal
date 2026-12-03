@@ -43,13 +43,19 @@ function homeView(){
  const d=S.uploadDraft;
  const LR=S.lastResult;
  const exam=d.purpose==="Exam prep",moedB=exam&&d.moed==="Moed B";
- return `<div class="stack">
+ return `<div class="stack reg">
   <h2>${t("uploadTitle")}</h2>
-  <div class="split">
-   ${LR&&LR.ok?`<div class="panel stack" style="min-width:0">
+  <section class="tkstrip" aria-label="${esc(t("haveNow"))}">
+   <div class="tkstub">
+    <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
+    <div class="tk-body"><span class="tk-eye">${t("haveNow")}</span><span class="tk-count">${esc(tp(n))}</span><span class="tk-sub">${t("tkSub")}</span></div>
+   </div>
+   <details class="howto"><summary>${t("tkHow")}</summary><p>${t("howTickets")}</p></details>
+  </section>
+   ${LR&&LR.ok?`<div class="panel stack">
     <div class="result ok" role="status"><b>${t("fileAccepted")}</b>${esc(t("acceptedMsg",{t:LR.turns,tp:tp(LR.tickets),x:LR.pdf?t("pdfEarned"):""}))}</div>
     <div class="row"><button class="btn" id="up-again">${t("againSame")}</button><button class="btn ghost" id="up-new">${t("againNew")}</button></div>
-   </div>`:`<div class="panel stack" style="min-width:0">
+   </div>`:`<div class="panel stack">
     ${S.reused?`<div class="note">${esc(t("reusedNote"))}</div>`:""}
     <label class="f"><span class="lt">${esc(q("q_course"))}${STAR}</span><span class="ctl">${courseSelect(d.course,d.courseOther)}</span><span class="hint"></span></label>
     <label class="f"><span class="lt">${esc(q("q_tool"))}${STAR}</span><span class="ctl">${selO("up-tool","q_tool",d.tool,d.toolOther)}</span><span class="hint"></span></label>
@@ -64,12 +70,8 @@ function homeView(){
     <div id="up-err" class="result err" hidden></div>
     ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key))}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
+    <p class="muted reqhint">${esc(t("reqNote")).replace("*",STAR)}</p>
    </div>`}
-   <div class="stack" style="min-width:0">
-    <div class="panel stack"><h3>${t("haveNow")}</h3><span class="ticket big">${esc(t("inDraw",{tp:tp(n)}))}</span><p class="muted" style="font-size:13.5px">${t("howTickets")}</p></div>
-    ${contactHtml()}
-   </div>
-  </div>
   <div class="panel stack">
    <h3>${t("mySubs")}</h3>
    ${mine.length?`<div class="tablewrap"><table><thead><tr><th>${t("thCourse")}</th><th>${t("thDate")}</th><th>${t("thStatus")}</th><th class="num">${t("thTickets")}</th></tr></thead><tbody>
@@ -84,6 +86,7 @@ function homeView(){
    </div>
    <div class="wdpart"><h4>${t("wdAllTitle")}</h4><p class="muted">${t("wdBody")}</p><div class="row"><button class="btn danger-ghost small" id="me-withdraw">${t("withdraw")}</button></div></div>
   </div>
+  ${contactHtml()}
   <div class="modal" id="wd-modal" hidden><div class="modal-box stack" role="dialog" aria-modal="true" aria-labelledby="wd-q">
    <h2 id="wd-q"></h2>
    <p class="muted" id="wd-body"></p>

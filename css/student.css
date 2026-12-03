@@ -68,3 +68,25 @@
 .filepick{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:400;padding:12px;border:1px dashed var(--line);border-radius:8px}
 .filepick input{position:absolute;width:1px;height:1px;opacity:0}
 .filepick:focus-within .btn{outline:2px solid var(--accent);outline-offset:2px}
+
+/* upload page: ticket stub and collapsed explanation */
+.tkstrip{display:flex;flex-direction:column;gap:8px}
+.tkstub{display:flex;align-items:stretch;background:var(--ticket-soft);color:var(--ticket);border-radius:14px;
+  -webkit-mask:radial-gradient(circle 12px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat;
+  mask:radial-gradient(circle 12px at 0 50%,#0000 97%,#000) left/51% 100% no-repeat,radial-gradient(circle 12px at 100% 50%,#0000 97%,#000) right/51% 100% no-repeat}
+.tk-icon{flex:none;width:92px;display:grid;place-items:center}
+.tk-icon svg{width:36px;height:36px}
+.tk-body{position:relative;flex:1;min-width:0;display:flex;flex-direction:column;gap:1px;padding:16px 22px;border-inline-start:2px dashed color-mix(in srgb,var(--ticket) 45%,transparent)}
+.tk-body::before,.tk-body::after{content:"";position:absolute;inset-inline-start:-11px;width:20px;height:20px;border-radius:50%;background:var(--bg)}
+.tk-body::before{top:-10px}
+.tk-body::after{bottom:-10px}
+.tk-eye{font-size:13px;font-weight:600;opacity:.85}
+.tk-count{font-size:30px;font-weight:700;line-height:1.25;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+.tk-sub{font-size:14.5px}
+.tkstrip .howto{background:none;border:0}
+.tkstrip .howto summary{padding:4px 4px;font-size:14px}
+.tkstrip .howto[open] summary{border-bottom:0}
+.howto p{margin:0;padding:12px;font-size:13.5px;color:var(--muted)}
+.tkstrip .howto p{padding:4px 14px 6px;border-inline-start:2px solid var(--accent);margin:4px 4px 0}
+.reqhint{font-size:13px}
+@media (max-width:760px){.tk-icon{width:68px}.tk-icon svg{width:28px;height:28px}.tk-body{padding:14px 16px}.tk-count{font-size:26px}}
