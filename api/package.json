@@ -1,0 +1,23 @@
+{
+  "name": "aixlearn-api",
+  "private": true,
+  "version": "0.1.0",
+  "main": "dist/functions/*.js",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "seed:make": "node scripts/make-seed.mjs",
+    "start": "npm run build && func start"
+  },
+  "dependencies": {
+    "@azure/functions": "^4.17.1",
+    "pg": "^8.23.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.0.2"
+  }
+}

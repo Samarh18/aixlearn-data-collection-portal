@@ -1,0 +1,16 @@
+import { app, HttpResponseInit } from "@azure/functions";
+import { db } from "../db";
+
+// Public, non-personal data the forms need: target courses, active questions, the open round.
+app.http("catalog", {
+  methods: ["GET"],
+  authLevel: "anonymous",
+  handler: async (): Promise<HttpResponseInit> => {
+    const [courses, questions, round] = await Promise.all([
+      db().query("SELECT num, name_en AS name, name_he AS he FROM courses WHERE target ORDER BY num"),
+      db().query("SELECT id, scope, type, text, options AS opts, core, required FROM questions WHERE NOT retired ORDER BY position"),
+      db().query("SELECT id, name FROM rounds WHERE is_open AND current_date BETWEEN opens AND closes ORDER BY opens DESC LIMIT 1"),
+    ]);
+    return { jsonBody: { courses: courses.rows, questions: questions.rows, round: round.rows[0] ?? null } };
+  },
+});
