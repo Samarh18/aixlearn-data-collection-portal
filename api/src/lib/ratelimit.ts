@@ -1,6 +1,8 @@
 import { db } from "../db";
 import { keyedHash } from "./secrets";
 
+export const forget = (key: string) => db().query("DELETE FROM rate_limits WHERE key = $1", [keyedHash(key)]);
+
 // Counts one attempt. Returns 0 if it is within the limit, otherwise the seconds left in the window.
 export async function waitFor(key: string, limit: number, seconds: number): Promise<number> {
   const { rows } = await db().query(

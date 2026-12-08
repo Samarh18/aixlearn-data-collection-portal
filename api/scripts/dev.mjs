@@ -13,7 +13,7 @@ const site = join(api, "..");
 const home = process.env.AIXLEARN_DEV_DIR ?? join(homedir(), ".aixlearn-dev");
 const pgBin = process.env.PGBIN ?? "/opt/homebrew/opt/postgresql@16/bin";
 const SITE_PORT = Number(process.env.SITE_PORT ?? 8000), API_PORT = Number(process.env.API_PORT ?? 7088);
-const PG_PORT = Number(process.env.PG_PORT ?? 5498);
+const PG_PORT = Number(process.env.PG_PORT ?? 5498), STORAGE_PORT = Number(process.env.STORAGE_PORT ?? 10010);
 const pg = (tool, args) => execFileSync(join(pgBin, tool), args, { stdio: ["ignore", "ignore", "inherit"] });
 
 if (process.argv.includes("--reset")) rmSync(home, { recursive: true, force: true });
@@ -25,6 +25,10 @@ if (!existsSync(keysFile)) {
 }
 const keys = JSON.parse(readFileSync(keysFile, "utf8"));
 const database = `postgres://localhost:${PG_PORT}/aixlearn_dev`;
+// A storage emulator of its own, with a new account key every run.
+const key = randomBytes(64).toString("base64");
+const endpoint = (name, offset) => `${name}Endpoint=http://127.0.0.1:${STORAGE_PORT + offset}/aixdev;`;
+const storage = `DefaultEndpointsProtocol=http;AccountName=aixdev;AccountKey=${key};${endpoint("Blob", 0)}${endpoint("Queue", 1)}${endpoint("Table", 2)}`;
 const mailFile = join(home, "mail.jsonl");
 writeFileSync(mailFile, "");
 
@@ -50,11 +54,13 @@ if (fresh) {
 }
 
 const log = name => openSync(join(home, `${name}.log`), "w");
-children.push(spawn("azurite", ["--silent", "--location", join(home, "azurite")], { stdio: ["ignore", log("azurite"), log("azurite-err")] }));
+children.push(spawn("azurite", ["--silent", "--skipApiVersionCheck", "--location", join(home, "azurite"),
+  "--blobPort", String(STORAGE_PORT), "--queuePort", String(STORAGE_PORT + 1), "--tablePort", String(STORAGE_PORT + 2)],
+  { stdio: ["ignore", log("azurite"), log("azurite-err")], env: { ...process.env, AZURITE_ACCOUNTS: `aixdev:${key}` } }));
 const funcLog = log("func");
 children.push(spawn("func", ["start", "--port", String(API_PORT)], {
   cwd: api, stdio: ["ignore", funcLog, funcLog],
-  env: { ...process.env, FUNCTIONS_WORKER_RUNTIME: "node", AzureWebJobsStorage: "UseDevelopmentStorage=true",
+  env: { ...process.env, FUNCTIONS_WORKER_RUNTIME: "node", AzureWebJobsStorage: storage, STORAGE_CONNECTION: storage,
     DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, MAIL_MODE: "local", MAIL_FILE: mailFile },
 }));
 children.forEach(c => c.on("error", error => { console.error(error.message); stop(); }));

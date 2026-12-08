@@ -10,10 +10,15 @@ export DATABASE_URL="postgres://localhost:5499/aixlearn_test"
 export AUTH_SECRET="test-only-secret-test-only-secret-0000"
 export ID_KEY="$(head -c 32 /dev/urandom | base64)"
 export MAIL_MODE=local MAIL_FILE="$work/mail.jsonl"
-export AzureWebJobsStorage="UseDevelopmentStorage=true" FUNCTIONS_WORKER_RUNTIME=node
+# Its own storage emulator and throwaway account, so it never touches the one dev.sh uses.
+export AZURITE_ACCOUNTS="aixtest:$(head -c 64 /dev/urandom | base64 | tr -d '\n')"
+storage="DefaultEndpointsProtocol=http;AccountName=aixtest;AccountKey=${AZURITE_ACCOUNTS#*:}"
+storage="$storage;BlobEndpoint=http://127.0.0.1:10100/aixtest;QueueEndpoint=http://127.0.0.1:10101/aixtest;TableEndpoint=http://127.0.0.1:10102/aixtest;"
+export AzureWebJobsStorage="$storage" STORAGE_CONNECTION="$storage" FUNCTIONS_WORKER_RUNTIME=node
 
 azurite_pid="" func_pid=""
 stop() {
+  set +e  # every step must run, even if one process has already gone
   [ -n "$func_pid" ] && kill "$func_pid" 2>/dev/null
   [ -n "$azurite_pid" ] && kill "$azurite_pid" 2>/dev/null
   "$PGBIN/pg_ctl" -D "$work/pg" stop -m fast >/dev/null 2>&1
@@ -28,8 +33,8 @@ npm run build --silent
 for f in db/schema.sql db/seed.sql; do "$PGBIN/psql" -q -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f "$f"; done
 "$PGBIN/psql" -q -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/schema.test.sql
 
-azurite --silent --location "$work/azurite" >"$work/azurite.log" 2>&1 & azurite_pid=$!
+azurite --silent --skipApiVersionCheck --blobPort 10100 --queuePort 10101 --tablePort 10102 --location "$work/azurite" >"$work/azurite.log" 2>&1 & azurite_pid=$!
 func start --port 7099 >"$work/func.log" 2>&1 & func_pid=$!
 for _ in $(seq 60); do curl -sf http://localhost:7099/api/health >/dev/null && break; perl -e 'select(undef,undef,undef,0.5)'; done
 
-API=http://localhost:7099/api node --test test/*.test.mjs
+API=http://localhost:7099/api node --test --test-concurrency=1 test/*.test.mjs

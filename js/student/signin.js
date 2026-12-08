@@ -36,7 +36,7 @@ function bindSignin(){
    countdown()};
   countdown();
   const verify=$("#si-verify");verify.onclick=()=>{const code=$("#si-code").value.trim();
-   if(LIVE)return busy(verify,async()=>{const r=await api("POST","/auth/verify",{email:S.email,role:"student",code});if(!r.ok)return err(t(r.error));S.codeSent=false;if(!await enterStudent())err(t("errServer"))});
+   if(LIVE)return busy(verify,async()=>{const r=await api("POST","/auth/verify",{email:S.email,role:"student",code});if(!r.ok)return err(t(r.error));noteUsed(S.email);S.codeSent=false;if(!await enterStudent())err(t("errServer"))});
    if(code!==DEMO_CODE)return err(t("errCode"));
-   const ex=participants.find(p=>p.email===S.email&&!p.withdrawn);if(ex){S.me=ex;S.step="home"}else S.step="register";render()}}
+   noteUsed(S.email);const ex=participants.find(p=>p.email===S.email&&!p.withdrawn);if(ex){S.me=ex;S.step="home"}else S.step="register";render()}}
 }

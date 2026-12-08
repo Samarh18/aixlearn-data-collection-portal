@@ -87,6 +87,15 @@ CREATE TABLE submissions (
   joint             boolean,
   custom            jsonb NOT NULL DEFAULT '{}',
   turns             integer NOT NULL CHECK (turns > 0),
+  -- What the file checker found, for the researchers' analysis.
+  format            text CHECK (format IN ('A','B')),
+  student_turns     integer NOT NULL DEFAULT 0,
+  model_turns       integer NOT NULL DEFAULT 0,
+  student_words     integer NOT NULL DEFAULT 0,
+  model_words       integer NOT NULL DEFAULT 0,
+  student_labels    text[] NOT NULL DEFAULT '{}',
+  model_labels      text[] NOT NULL DEFAULT '{}',
+  warnings          text[] NOT NULL DEFAULT '{}',
   text_sha256       bytea NOT NULL UNIQUE,      -- one conversation, once, across all students
   blob_path         text NOT NULL UNIQUE,
   created_at        timestamptz NOT NULL DEFAULT now(),
@@ -167,7 +176,9 @@ CREATE TABLE audit_log (
 CREATE TABLE blob_deletions (
   id        bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   blob_path text NOT NULL,
-  queued_at timestamptz NOT NULL DEFAULT now()
+  queued_at timestamptz NOT NULL DEFAULT now(),
+  -- Uploads in progress are listed with a later time, so a crash can't leave a file behind.
+  not_before timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE FUNCTION queue_blob_deletion() RETURNS trigger LANGUAGE plpgsql AS $$

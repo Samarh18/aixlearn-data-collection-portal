@@ -3,7 +3,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "../db";
 import { clientAddress, fail, isTechnion, readJson, str } from "../lib/http";
 import { CODE_MAIL, Language, sendCode } from "../lib/mail";
-import { waitFor } from "../lib/ratelimit";
+import { forget, waitFor } from "../lib/ratelimit";
 import { keyedHash } from "../lib/secrets";
 import { clearedCookie, getSession, Role, startSession } from "../lib/session";
 
@@ -85,6 +85,8 @@ app.http("auth-verify", {
     const used = await db().query("DELETE FROM sign_in_codes WHERE email = $1 AND code_hash = $2", [who.email, rows[0].code_hash]);
     if (used.rowCount !== 1) return fail(400, "errCode");
     if (who.role === "researcher" && !(await isResearcher(who.email))) return fail(400, "errCode");
+    // A used code lifts the one-a-minute wait, so signing out and back in works. The hourly limit stays.
+    await forget(`gap:${who.email}`);
 
     const registered =
       who.role === "student" &&

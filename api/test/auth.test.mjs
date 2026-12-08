@@ -63,6 +63,13 @@ test("a code works once, and the database holds no readable code", async () => {
   assert.equal(again.body.error, "errCode");
 });
 
+test("after using a code, a new one can be requested at once", async () => {
+  psql("DELETE FROM rate_limits");
+  await call("POST", "/auth/code", { body: { email: A } });
+  assert.equal((await call("POST", "/auth/verify", { body: { email: A, code: lastCode(A) } })).status, 200);
+  assert.equal((await call("POST", "/auth/code", { body: { email: A } })).status, 200);
+});
+
 test("five wrong guesses kill the code", async () => {
   psql("DELETE FROM rate_limits");
   await call("POST", "/auth/code", { body: { email: A } });

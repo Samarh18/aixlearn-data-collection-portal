@@ -1,31 +1,14 @@
 import { app, HttpRequest, HttpResponseInit } from "@azure/functions";
-import { PoolClient } from "pg";
-import { db } from "../db";
+import { db, transaction } from "../db";
 import { fail, readJson, str } from "../lib/http";
-import { Profile, Question, readProfile } from "../lib/profile";
+import { Profile, readProfile } from "../lib/profile";
+import { loadQuestions } from "../lib/questions";
 import { decryptId, encryptId } from "../lib/secrets";
-import { getSession, Session } from "../lib/session";
+import { clearedCookie, getSession, Session } from "../lib/session";
+import { purgeFiles } from "../lib/storage";
 
 // Which consent text a student agreed to. Change this when the approved text goes in.
 const CONSENT_VERSION = "placeholder";
-
-const loadQuestions = async (): Promise<Question[]> =>
-  (await db().query("SELECT id, scope, type, options, core, required, retired FROM questions")).rows;
-
-async function transaction<T>(work: (client: PoolClient) => Promise<T>): Promise<T> {
-  const client = await db().connect();
-  try {
-    await client.query("BEGIN");
-    const result = await work(client);
-    await client.query("COMMIT");
-    return result;
-  } catch (error) {
-    await client.query("ROLLBACK");
-    throw error;
-  } finally {
-    client.release();
-  }
-}
 
 // Only ever looks up the signed-in address, so one student can't reach another's records.
 async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
@@ -123,14 +106,32 @@ async function update(session: Session, body: Record<string, unknown>): Promise<
   return found ? readMe(session) : fail(404, "notRegistered");
 }
 
+// Withdrawal deletes everything about the person, including their address on classmates' uploads.
+async function withdraw({ email }: Session): Promise<HttpResponseInit> {
+  const found = await transaction(async client => {
+    const { rows } = await client.query("SELECT id FROM participants WHERE email = $1 FOR UPDATE", [email]);
+    if (!rows[0]) return false;
+    await client.query("DELETE FROM partners WHERE email = $1", [email]);
+    await client.query("DELETE FROM participants WHERE id = $1", [rows[0].id]);
+    await client.query("DELETE FROM sessions WHERE email = $1 AND role = 'student'", [email]);
+    await client.query("DELETE FROM sign_in_codes WHERE email = $1", [email]);
+    await client.query("INSERT INTO audit_log (actor, action, target) VALUES ('participant', 'withdrew', $1)", [`P${rows[0].id}`]);
+    return true;
+  });
+  if (!found) return fail(404, "notRegistered");
+  await purgeFiles();
+  return { jsonBody: { ok: true }, cookies: [clearedCookie()] };
+}
+
 app.http("me", {
-  methods: ["GET", "POST", "PUT"],
+  methods: ["GET", "POST", "PUT", "DELETE"],
   authLevel: "anonymous",
   handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
     const session = await getSession(request);
     if (!session) return fail(401, "signedOut");
     if (request.method === "GET") return readMe(session);
     if (session.role !== "student") return fail(403, "studentsOnly");
+    if (request.method === "DELETE") return withdraw(session);
     const body = await readJson(request);
     if (!body) return fail(400, "badRequest");
     return request.method === "POST" ? register(session, body) : update(session, body);

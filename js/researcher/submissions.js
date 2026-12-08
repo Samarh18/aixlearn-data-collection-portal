@@ -16,7 +16,11 @@ function subView(){
  </tbody></table></div></div>`;
 }
 function bindSubmissions(){
- document.querySelectorAll("[data-partner]").forEach(b=>b.onclick=e=>{e.stopPropagation();const id=b.dataset.partner,k="partner:"+id;revealed[k]=!revealed[k];if(revealed[k])toast(`Partner identity shown for ${id}. Logged.`);render()});
- document.querySelectorAll("[data-pv]").forEach(tr=>tr.onclick=()=>{preview=tr.dataset.pv;render();window.scrollTo({top:0})});
+ document.querySelectorAll("[data-partner]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.partner,k="partner:"+id;
+  if(LIVE&&!revealed[k]){const r=await api("POST","/research/partners/"+id,{});if(!r.ok)return toast("Couldn't show these addresses.");submissions.find(s=>s.sid===id).unregistered=r.data.emails}
+  revealed[k]=!revealed[k];if(revealed[k])toast(`Partner identity shown for ${id}. Logged.`);render()});
+ document.querySelectorAll("[data-pv]").forEach(tr=>tr.onclick=async()=>{const id=tr.dataset.pv;
+  if(LIVE){const r=await api("GET",`/research/submissions/${id}/text`);if(!r.ok)return toast("Couldn't open this file.");submissions.find(s=>s.sid===id).text=r.data.text}
+  preview=id;render();window.scrollTo({top:0})});
  $("#pv-close")&&($("#pv-close").onclick=()=>{preview=null;render()});
 }

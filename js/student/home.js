@@ -15,7 +15,7 @@ const fileSection=()=>`<section class="filesec">
    <p class="muted notacc">${t("notAccepted")}</p>
   </div>
  </details>
- <div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="up-sample-ok">${t("sampleOk")}</button><button class="btn ghost small" id="up-sample-bad">${t("sampleBad")}</button><button class="btn ghost small" id="up-sample-dup">${t("sampleDup")}</button><button class="btn ghost small" id="up-sample-pdf" ${S.uploadDraft.purpose==="Assignment"?"":"hidden"}>${t("sampleOkPdf")}</button></div></div>
+ ${LIVE?"":`<div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="up-sample-ok">${t("sampleOk")}</button><button class="btn ghost small" id="up-sample-bad">${t("sampleBad")}</button><button class="btn ghost small" id="up-sample-dup">${t("sampleDup")}</button><button class="btn ghost small" id="up-sample-pdf" ${S.uploadDraft.purpose==="Assignment"?"":"hidden"}>${t("sampleOkPdf")}</button></div></div>`}
 </section>`;
 const partnerRow=(v="")=>`<div class="prow"><input type="email" class="partner-email" dir="ltr" maxlength="100" autocomplete="off" placeholder="name@campus.technion.ac.il" aria-label="${esc(t("partnerEmail"))}" value="${esc(v)}"><button type="button" class="iconbtn prm" aria-label="${esc(t("partnerRemove"))}" title="${esc(t("partnerRemove"))}">${X_ICON}</button></div>`;
 const partnerFields=(show,list)=>`<div class="partners" id="up-partner-email-wrap" ${show?"":"hidden"}><span class="lt">${esc(t("partnerEmail"))}${STAR}</span><div id="up-partners">${(list&&list.length?list:[""]).map(partnerRow).join("")}</div><span class="hint">${esc(t("emailHint"))}</span><button type="button" class="linkbtn" id="up-partner-add">+ ${esc(t("partnerAdd"))}</button></div>`;
@@ -41,13 +41,30 @@ function showPdf(){const name=$("#up-pdfname");if(!name)return;const counted=!!p
  name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-ok").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
 // Checks run the moment a file is chosen, not on Submit. A file that fails is not attached.
 function fileStatus(kind,html){const e=$("#up-file-status");e.className=kind==="check"?"note":"result "+kind;e.innerHTML=html;e.hidden=false}
+function rejectFile(key,params){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(key,params))}`)}
+function attachFile(name,text,turns,blob){pendingFile={name,text,turns,blob};$("#up-fname").textContent=name;
+ fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:turns}))}`)}
 function acceptFile(name,text,problem){
  $(".filesec .filepick").classList.remove("invalid");
  let v=validate(name,text,problem);if(v.ok&&isDuplicate(text))v={ok:false,key:"vDup"};
- if(!v.ok){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(v.key,v.params))}`);return}
- pendingFile={name,text};$("#up-fname").textContent=name;
- fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
-function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
+ if(!v.ok)return rejectFile(v.key,v.params);
+ attachFile(name,text,v.turns)}
+// Counts picks so a slow answer about an earlier file is ignored; checking is true while the server looks.
+const picks={file:0,pdf:0},checking={file:false,pdf:false};
+const MAX_BYTES={file:5*1024*1024,pdf:20*1024*1024};
+// Asks the server about a chosen file. Returns null if the answer no longer matters.
+async function serverCheck(kind,f){
+ const n=++picks[kind];
+ if(f.size>MAX_BYTES[kind])return{ok:false,error:"vTooBig",data:{params:{mb:MAX_BYTES[kind]/1024/1024}}};
+ const form=new FormData();if(kind==="pdf")form.append("kind","pdf");form.append("file",f);
+ checking[kind]=true;
+ const r=await api("POST","/files/check",form);
+ if(n!==picks[kind])return null;
+ checking[kind]=false;
+ if(r.status===401||r.status===403){signedOut();return null}
+ return $("#up-file")?r:null;
+}
+function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=pu.value!=="Assignment";if($("#up-sample-pdf"))$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
 function homeView(){
  const mine=submissions.filter(s=>s.pid===S.me.pid);
  const n=ticketTotal(S.me.pid);
@@ -56,7 +73,6 @@ function homeView(){
  const exam=d.purpose==="Exam prep",moedB=exam&&d.moed==="Moed B";
  return `<div class="stack reg">
   <h2>${t("uploadTitle")}</h2>
-  ${LIVE?`<div class="proto"><span class="lbl">${t("demoHint")}</span><p dir="ltr">Uploads are not saved yet: they disappear when you reload. Your registration is saved.</p></div>`:""}
   <section class="tkstrip" aria-label="${esc(t("haveNow"))}">
    <div class="tkstub">
     <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
@@ -112,20 +128,35 @@ function bindUploadForm(){
   S.uploadDraft={partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
  bindCoursePicker();bindPartners();
  $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;showPdf();$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
- $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f)return;fileStatus("check",esc(t("fileChecking")));const fr=new FileReader();fr.onload=()=>{const d=Transcript.decodeText(new Uint8Array(fr.result));acceptFile(f.name,d.text,d.problem)};fr.readAsArrayBuffer(f);e.target.value=""};
- if(pendingFile){const v=validate(pendingFile.name,pendingFile.text);if(v.ok)fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
+ $("#up-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
+  pendingFile=null;$("#up-fname").textContent=t("noFileChosen");$(".filesec .filepick").classList.remove("invalid");fileStatus("check",esc(t("fileChecking")));
+  if(!LIVE){const d=Transcript.decodeText(new Uint8Array(await f.arrayBuffer()));return acceptFile(f.name,d.text,d.problem)}
+  const r=await serverCheck("file",f);if(!r)return;
+  if(!r.ok)return rejectFile(r.error,r.data.params);
+  attachFile(f.name,Transcript.decodeText(new Uint8Array(await f.arrayBuffer())).text,r.data.turns,f)};
+ if(pendingFile)fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:pendingFile.turns}))}`);
  const pdfMsg=(kind,text)=>{const e=$("#up-pdf-err");e.className=kind==="check"?"note":"result err";e.textContent=text;e.hidden=false};
  const setPdf=(name,size,body)=>{const r=validatePdf(name,body.slice(0,5));$("#up-pdf-wrap .filepick").classList.remove("invalid");
   if(!r.ok){pendingPdf=null;showPdf();pdfMsg("err",t(r.key,{f:"\u2068"+name+"\u2069"}));return}
   $("#up-pdf-err").hidden=true;pendingPdf={name,size,id:fileId(body)};showPdf()};
- $("#up-pdf").onchange=e=>{const f=e.target.files[0];if(!f)return;pdfMsg("check",t("fileChecking"));const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);fr.readAsText(f,"latin1");e.target.value=""};
+ $("#up-pdf").onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value="";pdfMsg("check",t("fileChecking"));
+  if(!LIVE){const fr=new FileReader();fr.onload=()=>setPdf(f.name,f.size,fr.result);return fr.readAsText(f,"latin1")}
+  pendingPdf=null;showPdf();
+  const r=await serverCheck("pdf",f);if(!r)return;
+  if(!r.ok)return pdfMsg("err",t(r.error,{...r.data.params,f:"\u2068"+f.name+"\u2069"}));
+  $("#up-pdf-err").hidden=true;pendingPdf={name:f.name,size:f.size,id:r.data.id,blob:f};showPdf()};
  $("#up-pdf-remove").onclick=()=>{pendingPdf=null;showPdf()};
- $("#up-sample-pdf").onclick=()=>{setPdf("assignment_sample.pdf",184320,"%PDF-sample");toast(t("sampleAttached",{f:"assignment_sample.pdf"}))};
  showPdf();
- $("#up-sample-ok").onclick=()=>acceptFile("bayes_chat.txt",SAMPLE_OK+`\nUser: sample ${++sampleSeq}\nAI: ok`);
- $("#up-sample-bad").onclick=()=>acceptFile("my_notes.txt",SAMPLE_BAD);
- $("#up-sample-dup").onclick=()=>{const x=submissions.filter(s=>s.ok).pop();if(x)acceptFile("same_chat.txt",x.text)};
- $("#up-submit").onclick=()=>{const e=$("#up-err");save();const d=S.uploadDraft;const miss=[];const ex=d.purpose==="Exam prep";
+ if(!LIVE){
+  $("#up-sample-pdf").onclick=()=>{setPdf("assignment_sample.pdf",184320,"%PDF-sample");toast(t("sampleAttached",{f:"assignment_sample.pdf"}))};
+  $("#up-sample-ok").onclick=()=>acceptFile("bayes_chat.txt",SAMPLE_OK+`\nUser: sample ${++sampleSeq}\nAI: ok`);
+  $("#up-sample-bad").onclick=()=>acceptFile("my_notes.txt",SAMPLE_BAD);
+  $("#up-sample-dup").onclick=()=>{const x=submissions.filter(s=>s.ok).pop();if(x)acceptFile("same_chat.txt",x.text)};
+ }
+ $("#up-submit").onclick=()=>{const e=$("#up-err");
+  // Don't send while a chosen file is still being checked, or it would be left out.
+  if(checking.file||checking.pdf){e.textContent=t("fileChecking");e.hidden=false;return}
+  save();const d=S.uploadDraft;const miss=[];const ex=d.purpose==="Exam prep";
   const bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(d.course,$("#up-course"),t("mCourse"));need(d.course!==OTHER||d.courseOther,$("#up-course-other"),t("mOther"));
   need(d.tool,$("#up-tool"),t("mTool"));need(!otherMissing("up-tool"),$("#up-tool-other"),t("mOther"));
@@ -139,10 +170,39 @@ function bindUploadForm(){
   need(pendingFile,$(".filesec .filepick"),t("mFile"));
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
+  if(LIVE)return busy($("#up-submit"),()=>submitLive(d));
   let v=validate(pendingFile.name,pendingFile.text);if(v.ok&&isDuplicate(pendingFile.text))v={ok:false,key:"vDup"};const num=d.course===OTHER?"other":d.course;
   if(!v.ok){S.lastResult={ok:false,key:v.key,params:v.params};render();return}
   const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size,id:pendingPdf.id};
   submissions.push(s);S.lastResult={ok:true,turns:v.turns,tickets:ticketsFor(s),pdf:earnsPdf(s)};S.lastDetails={draft:{...d},pdf:s.pdf?pendingPdf:null};S.reused=false;S.uploadDraft={};pendingFile=null;pendingPdf=null;render()};
+}
+async function submitLive(d){
+ const form=new FormData();form.append("details",JSON.stringify(d));form.append("file",pendingFile.blob,pendingFile.name);
+ const pdf=d.purpose==="Assignment"?pendingPdf:null;if(pdf)form.append("pdf",pdf.blob,pdf.name);
+ const r=await api("POST","/submissions",form);
+ if(r.status===401||r.status===403)return signedOut();
+ const here=!!$("#up-submit");
+ if(!r.ok){if(!here)return;
+  if(/^v(Pdf|NotPdf)/.test(r.error)){pendingPdf=null;showPdf();const m=$("#up-pdf-err");m.className="result err";m.textContent=t(r.error,{f:pdf?.name});m.hidden=false;return}
+  if(r.error.startsWith("v"))return rejectFile(r.error,r.data.params);
+  const e=$("#up-err");e.textContent=t(r.error==="invalid"?"errSave":r.error);e.hidden=false;return}
+ submissions=toSubmissions(r.data.submissions);
+ const s=submissions.find(x=>x.sid===r.data.sid);
+ S.lastResult={ok:true,turns:r.data.turns,tickets:ticketsFor(s),pdf:earnsPdf(s)};S.lastDetails={draft:{...d},pdf};S.reused=false;S.uploadDraft={};pendingFile=null;pendingPdf=null;
+ if(here)render();
+}
+// Removal and withdrawal on the server. Nothing changes on screen unless the server did it.
+async function removeLive(sid,close){
+ const r=await api("DELETE","/submissions/"+sid);close();
+ if(r.status===401||r.status===403)return signedOut();
+ if(!r.ok)return toast(t("errServer"));
+ submissions=toSubmissions(r.data.submissions);S.lastResult=null;render();toast(t("deleted"));
+}
+async function withdrawLive(close){
+ const r=await api("DELETE","/me");close();
+ if(r.status===401||r.status===403)return signedOut();
+ if(!r.ok)return toast(t("errServer"));
+ S=fresh();submissions=[];pendingFile=null;pendingPdf=null;render();toast(t("withdrawn"));window.scrollTo({top:0});
 }
 function bindHome(){
  if($("#up-submit"))bindUploadForm();
@@ -154,6 +214,6 @@ function bindHome(){
  $("#wd-cancel").onclick=closeMd;
  md.onclick=e=>{if(e.target===md)closeMd()};
  md.onkeydown=e=>{if(e.key==="Escape")closeMd()};
- document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>openMd(b,t("rmQ"),t("rmQBody"),t("rmYes"),()=>{submissions=submissions.filter(s=>s.sid!==b.dataset.rm);S.lastResult=null;toast(t("deleted"));render()}));
- $("#me-withdraw").onclick=e=>openMd(e.currentTarget,t("wdQ"),t("wdQBody"),t("wdYes"),()=>{if(LIVE){closeMd();return toast("Withdrawal is not connected yet. Your registration is still saved.")}S.me.withdrawn=true;submissions=submissions.filter(s=>s.pid!==S.me.pid);submissions.forEach(s=>{if(s.partnerEmails)s.partnerEmails=s.partnerEmails.filter(e=>e!==S.me.email.toLowerCase())});S=fresh();toast(t("withdrawn"));render();window.scrollTo({top:0})});
+ document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>openMd(b,t("rmQ"),t("rmQBody"),t("rmYes"),()=>{if(LIVE)return removeLive(b.dataset.rm,closeMd);submissions=submissions.filter(s=>s.sid!==b.dataset.rm);S.lastResult=null;toast(t("deleted"));render()}));
+ $("#me-withdraw").onclick=e=>openMd(e.currentTarget,t("wdQ"),t("wdQBody"),t("wdYes"),()=>{if(LIVE)return withdrawLive(closeMd);S.me.withdrawn=true;submissions=submissions.filter(s=>s.pid!==S.me.pid);submissions.forEach(s=>{if(s.partnerEmails)s.partnerEmails=s.partnerEmails.filter(e=>e!==S.me.email.toLowerCase())});S=fresh();toast(t("withdrawn"));render();window.scrollTo({top:0})});
 }

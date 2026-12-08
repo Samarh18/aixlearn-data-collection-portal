@@ -12,7 +12,7 @@ function lotView(){
   <div class="panel stack" style="min-width:0"><div class="sectionhead"><h3>Recontact pool</h3><button class="btn ghost small" data-csv="recontact">${DL_ICON}<span>Download emails</span></button></div>
    <p class="muted">${rc.length} participants agreed to be contacted about future studies. Past Qualtrics participants join after they opt in.</p>
    <div class="tablewrap"><table><thead><tr><th>Participant</th><th>Joined</th><th>Faculty</th></tr></thead><tbody>
-   ${rc.map(p=>`<tr><td class="mono">${p.pid}</td><td>${p.joined==="R0"?"Pilot":"Winter 2026"}</td><td>${esc(p.faculty)}</td></tr>`).join("")}</tbody></table></div></div>
+   ${rc.map(p=>`<tr><td class="mono">${p.pid}</td><td>${LIVE?esc(rounds.find(r=>r.id===p.joined)?.name.en||"—"):p.joined==="R0"?"Pilot":"Winter 2026"}</td><td>${esc(p.faculty)}</td></tr>`).join("")}</tbody></table></div></div>
  </div>`;
 }
 function bindLottery(){

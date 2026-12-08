@@ -2,7 +2,7 @@
 
 Website for collecting the conversations Technion students have with AI tools while studying. Built by the LALD Lab. Students register once and upload conversations as `.txt` files; researchers manage everything from a dashboard.
 
-**Status: front-end prototype, backend in progress.** The website still runs on mock data: nothing is saved and a reload resets everything. The backend in `api/` has the database, sign-in and registration, and is not connected to the website or deployed yet.
+**Status: front-end prototype, backend in progress.** Opened on its own, the website runs on mock data and a reload resets everything. The backend in `api/` has the database, sign-in, registration, uploads, tickets and withdrawal, and is not deployed yet.
 
 ## Run it
 

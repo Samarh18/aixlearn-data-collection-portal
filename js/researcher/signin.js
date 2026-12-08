@@ -10,8 +10,7 @@ function rSigninView(){
   <div class="row"><button class="btn" id="ra-verify">Sign in</button><button class="linkbtn" id="ra-resend">Send a new code</button><button class="linkbtn" id="ra-back">Use a different email</button></div>`
   :`<div class="row"><button class="btn" id="ra-send">Send code</button></div>`}
   <div id="ra-err" class="result err" hidden></div>
-  ${LIVE?`<div class="proto"><span class="lbl">Local test</span><p style="font-size:13px">Only sign-in is connected. The dashboard doesn't show saved records yet.</p></div>`
-  :`<div class="proto"><span class="lbl">For testing the prototype only</span><p style="font-size:13px">Only ${ADMINS.join(", ")} has access for now. The code is ${DEMO_CODE}.</p></div>`}
+  ${LIVE?"":`<div class="proto"><span class="lbl">For testing the prototype only</span><p style="font-size:13px">Only ${ADMINS.join(", ")} has access for now. The code is ${DEMO_CODE}.</p></div>`}
   <p style="font-size:13px"><button class="linkbtn" id="ra-student">Back to student sign-in</button></p>
  </div>`;
 }
@@ -33,7 +32,7 @@ function bindRSignin(){
    countdown()};
   countdown();
   const verify=$("#ra-verify");verify.onclick=()=>{const code=$("#ra-code").value.trim();
-   const enter=()=>{R.in=true;render()};
+   const enter=()=>{noteUsed(R.email);R.in=true;if(LIVE){S=fresh();submissions=[];participants.length=0}render();if(LIVE)loadResearch()};
    if(LIVE)return busy(verify,async()=>{const r=await api("POST","/auth/verify",{email:R.email,role:"researcher",code});if(!r.ok)return err(TEXT[r.error]||TEXT.errServer);enter()});
    if(code!==DEMO_CODE)return err(TEXT.errCode);enter()}}
 }

@@ -13,6 +13,9 @@
   },
   "dependencies": {
     "@azure/functions": "^4.17.1",
+    "@azure/storage-blob": "^12.34.0",
+    "@napi-rs/canvas": "^1.2.1",
+    "pdfjs-dist": "^6.5.438",
     "pg": "^8.23.1"
   },
   "devDependencies": {

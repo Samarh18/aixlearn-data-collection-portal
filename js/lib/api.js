@@ -2,7 +2,9 @@
 
 async function api(method,path,body){
  try{
-  const res=await fetch("/api"+path,{method,headers:body?{"content-type":"application/json"}:{},body:body&&JSON.stringify(body)});
+  // Files go as a form; the extra header shows the request came from this site.
+  const form=body instanceof FormData;
+  const res=await fetch("/api"+path,{method,headers:form?{"x-aixlearn":"1"}:body?{"content-type":"application/json"}:{},body:form?body:body&&JSON.stringify(body)});
   const data=await res.json().catch(()=>({}));
   return{ok:res.ok,status:res.status,data,error:res.ok?null:data.error||"errServer"};
  }catch{return{ok:false,status:0,data:{},error:"errServer"}}

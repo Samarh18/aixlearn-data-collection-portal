@@ -22,5 +22,7 @@ function bindChecks(){
  $("#ck-save").onclick=()=>{const read=id=>{const v=$(id).value.trim();return /^\d+$/.test(v)&&+v<=50?+v:null};
   const s=read("#ck-student"),m=read("#ck-model");
   if(s===null||m===null){flag([s===null?$("#ck-student"):null,m===null?$("#ck-model"):null].filter(Boolean));const e=$("#ck-err");e.textContent="Enter a whole number from 0 to 50.";e.hidden=false;return}
-  checkLimits={minStudent:s,minModel:m};toast("Saved.");render()};
+  const done=()=>{checkLimits={minStudent:s,minModel:m};toast("Saved.");render()};
+  if(!LIVE)return done();
+  busy($("#ck-save"),async()=>{const r=await api("PUT","/research/checks",{minStudent:s,minModel:m});if(!r.ok)return toast("Couldn't save.");done()})};
 }

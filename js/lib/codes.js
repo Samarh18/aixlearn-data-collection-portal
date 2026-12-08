@@ -4,8 +4,10 @@ const CODE_GAP=60,CODE_LIMIT=5;
 const codeLog={};
 const recentCodes=e=>codeLog[e]=(codeLog[e]||[]).filter(at=>Date.now()-at<3600e3);
 // What the server said, which also covers codes requested before a reload.
-const codeHeld={},codeFull={};
-const codeWait=e=>{const l=recentCodes(e),own=l.length?l[l.length-1]+CODE_GAP*1000:0;
+const codeHeld={},codeFull={},codeUsed={};
+// A used code lifts the one-a-minute wait (not the hourly limit).
+const noteUsed=e=>{codeUsed[e]=Date.now();delete codeHeld[e]};
+const codeWait=e=>{const l=recentCodes(e),own=l.length&&l[l.length-1]>=(codeUsed[e]||0)?l[l.length-1]+CODE_GAP*1000:0;
  return Math.max(0,Math.ceil((Math.max(own,codeHeld[e]||0)-Date.now())/1000))};
 const codeLimited=e=>recentCodes(e).length>=CODE_LIMIT||(codeFull[e]||0)>Date.now();
 const canSend=e=>!codeWait(e)&&!codeLimited(e);

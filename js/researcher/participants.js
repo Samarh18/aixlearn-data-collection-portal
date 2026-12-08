@@ -7,5 +7,7 @@ function partView(){
  </tbody></table></div></div>`;
 }
 function bindParticipants(){
- document.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=()=>{const id=b.dataset.reveal;revealed[id]=!revealed[id];if(revealed[id])toast(`Identity shown for ${id}. Logged.`);render()});
+ document.querySelectorAll("[data-reveal]").forEach(b=>b.onclick=async()=>{const id=b.dataset.reveal;
+  if(LIVE&&!revealed[id]){const r=await api("POST","/research/identity/"+id,{});if(!r.ok)return toast("Couldn't show this identity.");Object.assign(participants.find(p=>p.pid===id),r.data)}
+  revealed[id]=!revealed[id];if(revealed[id])toast(`Identity shown for ${id}. Logged.`);render()});
 }
