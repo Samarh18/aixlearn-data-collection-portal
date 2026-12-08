@@ -135,6 +135,24 @@ test("students only see themselves, and signing out ends the session", async () 
   assert.equal((await call("GET", "/me")).status, 401);
 });
 
+test("researchers change the turn limits; students can't", async () => {
+  const student = await signIn(B);
+  assert.equal((await call("GET", "/research/checks", { cookie: student })).status, 403);
+  assert.equal((await call("PUT", "/research/checks", { cookie: student, body: { minStudent: 0, minModel: 0 } })).status, 403);
+  assert.equal((await call("GET", "/research/checks")).status, 401);
+
+  const cookie = await signIn("researcher.test@technion.ac.il", "researcher");
+  assert.deepEqual((await call("GET", "/research/checks", { cookie })).body.limits, { minStudent: 2, minModel: 1 });
+  for (const minStudent of [-1, 51, 1.5, "3"]) {
+    assert.equal((await call("PUT", "/research/checks", { cookie, body: { minStudent, minModel: 1 } })).status, 400);
+  }
+  const changed = await call("PUT", "/research/checks", { cookie, body: { minStudent: 3, minModel: 2 } });
+  assert.deepEqual(changed.body.limits, { minStudent: 3, minModel: 2 });
+  assert.ok(changed.body.rules.rejected.some(rule => rule.includes("3 student turn(s) or 2 model turn(s)")));
+  assert.deepEqual((await call("GET", "/catalog")).body.limits, { minStudent: 3, minModel: 2 });
+  assert.equal(psql("SELECT target FROM audit_log WHERE action = 'check limits changed'"), "student 3, model 2");
+});
+
 test("only listed researchers get a researcher code", async () => {
   psql("DELETE FROM rate_limits");
   const res = await call("POST", "/auth/code", { body: { email: B, role: "researcher" } });

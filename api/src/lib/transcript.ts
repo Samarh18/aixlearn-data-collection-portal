@@ -1,0 +1,274 @@
+// The conversation-file checker and turn splitter, translated from the research pipeline
+// (check_transcript_format.py). This is the only copy to edit: `npm run build` also writes
+// js/lib/transcript.js for the website, so keep this file free of imports.
+
+export type Speaker = "student" | "model";
+export type Turn = [Speaker, string];
+export type Format = "A" | "B" | "unrecognized";
+export type Limits = { minStudent: number; minModel: number };
+export type Labels = { student: string[]; model: string[] };
+export type Reason = "empty" | "encoding" | "markers" | "turns";
+
+export const DEFAULT_LIMITS: Limits = { minStudent: 2, minModel: 1 };
+
+// Format A: markers anywhere in the text.
+export const USER_MARKER = "<<<USER_TURN>>>";
+export const LLM_MARKER = "<<<LLM_TURN>>>";
+
+// Format B: speaker labels at the start of a line. The first two lists are the pipeline's own.
+export const PIPELINE_LABELS: Labels = {
+  student: ["User", "You", "Me", "I", "Student", "Human", "Prompt", "User prompt",
+    "אני", "משתמש", "סטודנט", "פרומפט שלי", "פרומפט", "יוזר", "משתמשת", "User Message"],
+  model: ["ChatGPT", "Chat GPT", "GPT", "Chat", "Gemini", "Claude", "Copilot",
+    "Model", "Assistant", "AI assistant", "Math tutor", "Bot", "AI", "Response",
+    "מודל", "מערכת", "בינה", "עוזר", "תשובה של Chat GPT", "ב\"מ", "תגובת הצ׳אט", "תשובה",
+    "LLM", "בוט", "System", "צ'ט", "AI Message"],
+};
+export const ARABIC_LABELS: Labels = {
+  student: ["أنا", "انا", "أنت", "المستخدم", "المستخدمة", "مستخدم", "الطالب", "الطالبة", "طالب", "سؤالي"],
+  model: ["النموذج", "نموذج", "المساعد", "مساعد", "الذكاء الاصطناعي", "الذكاء الإصطناعي", "البوت", "بوت",
+    "شات جي بي تي", "تشات جي بي تي"],
+};
+export const LABELS: Labels = {
+  student: [...PIPELINE_LABELS.student, ...ARABIC_LABELS.student],
+  model: [...PIPELINE_LABELS.model, ...ARABIC_LABELS.model],
+};
+
+const SEPARATORS = ":;：；";
+const DECORATION = "*_# ><-[]";
+const VERBS = ["said", "says", "wrote", "אמר", "אמרה", "אמרתי", "כתב", "כתבה", "قال", "قالت", "قلت", "كتب"];
+
+// Python's idea of whitespace and line breaks, so results match the pipeline.
+const SPACE = "[\\t-\\r\\x1c-\\x20\\x85\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]";
+const TRIM = new RegExp(`^${SPACE}+|${SPACE}+$`, "g");
+const trim = (s: string): string => s.replace(TRIM, "");
+const splitLines = (text: string): string[] => {
+  const lines = text.split(/\r\n|[\n\v\f\r\x1c-\x1e\x85\u2028\u2029]/);
+  if (lines[lines.length - 1] === "") lines.pop();
+  return lines;
+};
+const stripStart = (s: string, chars: string): string => {
+  let i = 0;
+  while (i < s.length && chars.includes(s[i])) i++;
+  return s.slice(i);
+};
+const stripBoth = (s: string, chars: string): string => {
+  let end = s.length;
+  while (end > 0 && chars.includes(s[end - 1])) end--;
+  return stripStart(s.slice(0, end), chars);
+};
+export const countWords = (s: string): number => s.split(new RegExp(`${SPACE}+`)).filter(Boolean).length;
+
+// ---- Reading the bytes -------------------------------------------------------
+
+// Text that decodes but is not readable: binary data, already-damaged characters,
+// or another encoding that was read as Hebrew.
+export function looksGarbled(text: string, hebrewFallback: boolean): boolean {
+  const count = (pattern: RegExp) => (text.match(pattern) ?? []).length;
+  if (count(/[\x00-\x08\x0e-\x1b\x7f-\x84\x86-\x9f]/g) > text.length * 0.005) return true;
+  if (count(/\uFFFD/g) > text.length * 0.01) return true;
+  // UTF-8 Hebrew or Arabic that was once opened with the wrong encoding and saved again.
+  if (/(?:[\u00D7\u00D8\u00D9][\u0080-\u00BF\u0152\u0153\u0160\u0161\u0178\u017D\u017E\u0192\u02C6\u02DC\u2013-\u2122]){4}/.test(text)) return true;
+  if (!hebrewFallback) return false;
+
+  const nonAscii = text.match(/[^\x00-\x7f]/g) ?? [];
+  if (nonAscii.length === 0) return false;
+  const expected = nonAscii.filter(c => /[\u05D0-\u05EA\u05F0-\u05F4\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u20AA\u00A0\u00B0\u00D7\u00F7\u200E\u200F]/.test(c));
+  if (expected.length < nonAscii.length * 0.85) return true;
+  // Real Hebrew has whole Hebrew words, and rarely a final-form letter inside a word.
+  const words = (text.match(/\p{L}+/gu) ?? []).filter(w => /[\u05D0-\u05EA]/.test(w));
+  const mixed = words.filter(w => /[A-Za-z]/.test(w));
+  if (!words.some(w => /^[\u05D0-\u05EA]{2,}$/.test(w)) || mixed.length > words.length * 0.2) return true;
+  return count(/[\u05DA\u05DD\u05DF\u05E3\u05E5](?=[\u05D0-\u05EA])/g) > count(/[\u05D0-\u05EA]/g) * 0.02;
+}
+
+export function decodeText(bytes: Uint8Array): { text: string; problem: "empty" | "encoding" | null } {
+  if (bytes.length === 0) return { text: "", problem: "empty" };
+  for (const encoding of ["utf-8", "windows-1255"]) {
+    try {
+      const text = new TextDecoder(encoding, { fatal: true }).decode(bytes);
+      return { text, problem: looksGarbled(text, encoding !== "utf-8") ? "encoding" : null };
+    } catch {
+      continue;
+    }
+  }
+  return { text: new TextDecoder("utf-8").decode(bytes), problem: "encoding" };
+}
+
+// ---- Finding markers and splitting into turns --------------------------------
+
+function matchLabel(cleaned: string, labels: string[]): string | null {
+  const low = trim(cleaned.toLowerCase());
+  if (!low) return null;
+  for (const label of labels) {
+    const lab = label.toLowerCase();
+    if (!low.startsWith(lab)) continue;
+    // Markdown may close around the label itself: **User**: or [User]:
+    const rest = trim(stripStart(trim(low.slice(lab.length)), "*_]"));
+    if (rest === "") {
+      if (lab.length >= 2) return label;
+      continue;
+    }
+    if (SEPARATORS.includes(rest[0])) return label;
+    for (const verb of VERBS) {
+      if (!rest.startsWith(verb)) continue;
+      const after = trim(rest.slice(verb.length));
+      if (after === "" || SEPARATORS.includes(after[0])) return label;
+    }
+  }
+  return null;
+}
+
+type LabelLine = { speaker: Speaker; line: number; label: string };
+
+function findLabelLines(lines: string[], labels: Labels): LabelLine[] {
+  const found: LabelLine[] = [];
+  lines.forEach((raw, line) => {
+    const cleaned = trim(stripBoth(trim(raw), DECORATION));
+    if (!cleaned) return;
+    const student = matchLabel(cleaned, labels.student);
+    if (student) { found.push({ speaker: "student", line, label: student }); return; }
+    const model = matchLabel(cleaned, labels.model);
+    if (model) found.push({ speaker: "model", line, label: model });
+  });
+  return found;
+}
+
+const WRAPPER = "(?:BEGIN_LLM_TRANSCRIPT_\\d+|END_LLM_TRANSCRIPT_\\d+|CONTINUED_IN_NEXT_RESPONSE)";
+const EDGE = "[ \\t\\r*_# ><\\-\\[\\]]*";
+const cleanTurn = (content: string): string => {
+  if (!new RegExp(WRAPPER).test(content)) return content;
+  const withoutLines = content.replace(new RegExp(`(?<![^\\n])${EDGE}${WRAPPER}${EDGE}(?![^\\n])`, "g"), "");
+  return trim(withoutLines.replace(new RegExp(`^\\s*${WRAPPER}|${WRAPPER}\\s*$`, "g"), ""));
+};
+
+function turnsFromMarkers(text: string): Turn[] {
+  const markers = [...text.matchAll(new RegExp(`${USER_MARKER}|${LLM_MARKER}`, "g"))];
+  return markers.map((m, i): Turn => [
+    m[0] === USER_MARKER ? "student" : "model",
+    trim(text.slice(m.index + m[0].length, markers[i + 1]?.index ?? text.length)),
+  ]);
+}
+
+function turnsFromLabels(lines: string[], found: LabelLine[]): Turn[] {
+  return found.map(({ speaker, line }, i): Turn => {
+    const raw = trim(stripStart(trim(lines[line]), DECORATION));
+    let sameLine = "";
+    for (const separator of SEPARATORS) {
+      const at = raw.indexOf(separator);
+      if (at >= 0) { sameLine = trim(raw.slice(at + 1)); break; }
+    }
+    if (!stripBoth(sameLine, DECORATION + " ")) sameLine = "";
+    const following = lines.slice(line + 1, found[i + 1]?.line ?? lines.length);
+    return [speaker, trim(sameLine + "\n" + following.join("\n"))];
+  });
+}
+
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// A label with its separator in the middle of a line may be a missed turn boundary.
+function midLineLabels(text: string, used: string[]): string | null {
+  if (!used.length) return null;
+  const labels = [...new Set(used)].sort((a, b) => b.length - a.length).map(escapeRegExp);
+  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_])(${labels.join("|")})${SPACE}*[${SEPARATORS}]`, "giu");
+  let hits = 0;
+  for (const m of text.matchAll(pattern)) {
+    const lineStart = text.lastIndexOf("\n", m.index - 1) + 1;
+    if (stripBoth(text.slice(lineStart, m.index), DECORATION + " ")) hits++;
+  }
+  return hits ? `${hits} label(s) found mid-line, so some turns may not be split` : null;
+}
+
+export type Parsed = { format: Format; turns: Turn[]; delimiters: Labels; warnings: string[] };
+
+export function parseTranscript(text: string, labels: Labels = LABELS): Parsed {
+  const none: Parsed = { format: "unrecognized", turns: [], delimiters: { student: [], model: [] }, warnings: [] };
+  const warnings: string[] = [];
+  const lines = splitLines(text);
+  let format: Format, turns: Turn[], delimiters: Labels, hasStudent: boolean, hasModel: boolean;
+
+  if (text.includes(USER_MARKER) || text.includes(LLM_MARKER)) {
+    format = "A";
+    turns = turnsFromMarkers(text);
+    hasStudent = text.includes(USER_MARKER);
+    hasModel = text.includes(LLM_MARKER);
+    delimiters = { student: hasStudent ? [USER_MARKER] : [], model: hasModel ? [LLM_MARKER] : [] };
+  } else {
+    const found = findLabelLines(lines, labels);
+    if (!found.length) return none;
+    format = "B";
+    turns = turnsFromLabels(lines, found);
+    const used = (speaker: Speaker) => [...new Set(found.filter(f => f.speaker === speaker).map(f => f.label))];
+    delimiters = { student: used("student"), model: used("model") };
+    hasStudent = delimiters.student.length > 0;
+    hasModel = delimiters.model.length > 0;
+  }
+  turns = turns.map(([speaker, content]): Turn => [speaker, cleanTurn(content)]);
+
+  if (!hasStudent || !hasModel) warnings.push("only one speaker is marked");
+  if (format === "B") {
+    const midLine = midLineLabels(text, [...delimiters.student, ...delimiters.model]);
+    if (midLine) warnings.push(midLine);
+  }
+  if (turns.some(([speaker], i) => i > 0 && speaker === turns[i - 1][0])) warnings.push("turns do not alternate");
+  const empty = turns.filter(([, content]) => content === "").length;
+  if (empty) warnings.push(`${empty} empty turn(s)`);
+
+  return { format, turns, delimiters, warnings };
+}
+
+// ---- The decision ------------------------------------------------------------
+
+export type Result = Parsed & {
+  ok: boolean; reason: Reason | null;
+  studentTurns: number; modelTurns: number; studentWords: number; modelWords: number;
+};
+
+export function checkText(
+  text: string, problem: "empty" | "encoding" | null = null,
+  limits: Limits = DEFAULT_LIMITS, labels: Labels = LABELS,
+): Result {
+  const parsed = parseTranscript(text, labels);
+  // Empty turns don't count towards the minimum.
+  const filled = (speaker: Speaker) => parsed.turns.filter(([s, c]) => s === speaker && c !== "").length;
+  const words = (speaker: Speaker) =>
+    parsed.turns.filter(([s]) => s === speaker).reduce((sum, [, c]) => sum + countWords(c), 0);
+  const studentTurns = filled("student"), modelTurns = filled("model");
+  const reason: Reason | null =
+    problem === "empty" || trim(text) === "" ? "empty"
+    : problem === "encoding" ? "encoding"
+    : parsed.format === "unrecognized" ? "markers"
+    : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
+    : null;
+  return {
+    ...parsed, ok: reason === null, reason,
+    studentTurns, modelTurns, studentWords: words("student"), modelWords: words("model"),
+  };
+}
+
+export function checkFile(bytes: Uint8Array, limits: Limits = DEFAULT_LIMITS): Result {
+  const { text, problem } = decodeText(bytes);
+  return checkText(text, problem, limits);
+}
+
+// What the researcher dashboard shows. Update it whenever a rule above changes.
+export function describeRules(limits: Limits) {
+  return {
+    rejected: [
+      "Not a .txt file",
+      "Empty file",
+      "Unreadable or garbled text (UTF-8 and Hebrew windows-1255 are accepted)",
+      `No speaker markers: neither ${USER_MARKER} / ${LLM_MARKER} nor a known label at the start of a line (bold, such as **User**:, is fine)`,
+      `Fewer than ${limits.minStudent} student turn(s) or ${limits.minModel} model turn(s) with text in them`,
+      "The same conversation was already uploaded by any student (spacing and line breaks ignored)",
+    ],
+    warnings: [
+      "Only one speaker is marked",
+      "Turns do not alternate between student and model",
+      "Some turns are empty",
+      "A speaker label appears in the middle of a line",
+    ],
+    studentLabels: LABELS.student,
+    modelLabels: LABELS.model,
+  };
+}

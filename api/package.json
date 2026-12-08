@@ -7,7 +7,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "build": "tsc",
+    "build": "tsc && node scripts/make-browser-validator.mjs",
     "seed:make": "node scripts/make-seed.mjs",
     "start": "npm run build && func start"
   },

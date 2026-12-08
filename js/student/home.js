@@ -4,7 +4,7 @@ const mk=r=>esc(r).replace("{u}",'<code dir="ltr">User:</code>').replace("{a}",'
 const fileSection=()=>`<section class="filesec">
  <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}</h3><p class="muted">${t("fileIntro")}</p></div></div>
  <div class="must"><span class="tag">${t("reqTag")}</span><p>${mk(T[lang].reqs[1])}</p><pre dir="ltr">${esc(t("reqSample"))}</pre><p class="warn">${t("reqNoMarkers")}</p></div>
- <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}</ul>
+ <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}<li>${CHECK_ICON}<span>${esc(t("reqTurns",turnLimits()))}</span></li></ul>
  <label class="filepick"><input type="file" id="up-file" accept=".txt,text/plain"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-fname" class="muted">${esc(pendingFile?pendingFile.name:t("noFileChosen"))}</span></label>
  <div id="up-file-status" role="status" hidden></div>
  <details class="howto"><summary>${t("howFile")}</summary>
@@ -41,10 +41,10 @@ function showPdf(){const name=$("#up-pdfname");if(!name)return;const counted=!!p
  name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-ok").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
 // Checks run the moment a file is chosen, not on Submit. A file that fails is not attached.
 function fileStatus(kind,html){const e=$("#up-file-status");e.className=kind==="check"?"note":"result "+kind;e.innerHTML=html;e.hidden=false}
-function acceptFile(name,text){
+function acceptFile(name,text,problem){
  $(".filesec .filepick").classList.remove("invalid");
- let v=validate(name,text);if(v.ok&&isDuplicate(text))v={ok:false,key:"vDup"};
- if(!v.ok){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(v.key))}`);return}
+ let v=validate(name,text,problem);if(v.ok&&isDuplicate(text))v={ok:false,key:"vDup"};
+ if(!v.ok){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(v.key,v.params))}`);return}
  pendingFile={name,text};$("#up-fname").textContent=name;
  fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
 function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
@@ -79,7 +79,7 @@ function homeView(){
     ${pdfSection(d.purpose==="Assignment")}
     ${fileSection()}
     <div id="up-err" class="result err" hidden></div>
-    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key))}</div>`:""}
+    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
     <p class="muted reqhint">${esc(t("reqNote")).replace("*",STAR)}</p>
    </div>`}
@@ -111,7 +111,7 @@ function bindUploadForm(){
   S.uploadDraft={partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
  bindCoursePicker();bindPartners();
  $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;showPdf();$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
- $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f)return;fileStatus("check",esc(t("fileChecking")));const fr=new FileReader();fr.onload=()=>acceptFile(f.name,fr.result);fr.readAsText(f,"utf-8");e.target.value=""};
+ $("#up-file").onchange=e=>{const f=e.target.files[0];if(!f)return;fileStatus("check",esc(t("fileChecking")));const fr=new FileReader();fr.onload=()=>{const d=Transcript.decodeText(new Uint8Array(fr.result));acceptFile(f.name,d.text,d.problem)};fr.readAsArrayBuffer(f);e.target.value=""};
  if(pendingFile){const v=validate(pendingFile.name,pendingFile.text);if(v.ok)fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:v.turns}))}`)}
  const pdfMsg=(kind,text)=>{const e=$("#up-pdf-err");e.className=kind==="check"?"note":"result err";e.textContent=text;e.hidden=false};
  const setPdf=(name,size,body)=>{const r=validatePdf(name,body.slice(0,5));$("#up-pdf-wrap .filepick").classList.remove("invalid");
@@ -139,7 +139,7 @@ function bindUploadForm(){
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
   let v=validate(pendingFile.name,pendingFile.text);if(v.ok&&isDuplicate(pendingFile.text))v={ok:false,key:"vDup"};const num=d.course===OTHER?"other":d.course;
-  if(!v.ok){S.lastResult={ok:false,key:v.key};render();return}
+  if(!v.ok){S.lastResult={ok:false,key:v.key,params:v.params};render();return}
   const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size,id:pendingPdf.id};
   submissions.push(s);S.lastResult={ok:true,turns:v.turns,tickets:ticketsFor(s),pdf:earnsPdf(s)};S.lastDetails={draft:{...d},pdf:s.pdf?pendingPdf:null};S.reused=false;S.uploadDraft={};pendingFile=null;pendingPdf=null;render()};
 }

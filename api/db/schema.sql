@@ -132,6 +132,16 @@ CREATE TABLE rate_limits (
   hits         integer NOT NULL
 );
 
+-- The adjustable file-check limits. Always exactly one row.
+CREATE TABLE check_settings (
+  one_row           boolean PRIMARY KEY DEFAULT true CHECK (one_row),
+  min_student_turns integer NOT NULL CHECK (min_student_turns BETWEEN 0 AND 50),
+  min_model_turns   integer NOT NULL CHECK (min_model_turns BETWEEN 0 AND 50),
+  updated_by        text,
+  updated_at        timestamptz NOT NULL DEFAULT now()
+);
+INSERT INTO check_settings (min_student_turns, min_model_turns) VALUES (2, 1);
+
 CREATE TABLE draws (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   round_id   text NOT NULL REFERENCES rounds,

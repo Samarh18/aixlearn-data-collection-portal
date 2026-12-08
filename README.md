@@ -35,7 +35,7 @@ js/
   i18n/               he.js, ar.js, en.js (student text), labels.js (dropdown labels), core.js (t())
   data/               option lists, questions, small selectors
   mock/               MOCK DATA (courses, rounds, participants, submissions, samples)
-  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), validate.js (email + file checks), codes.js (sign-in code limits)
+  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), transcript.js (conversation rules, generated from api/src/lib/transcript.ts), validate.js (email + file checks), codes.js (sign-in code limits)
   ui/                 DOM helpers, icons, form helpers, copy-to-clipboard
   state.js            mutable app state
   student/            signin, register (+ profile edit), home (upload, submissions, withdrawal)
@@ -51,7 +51,7 @@ Everything is plain scripts sharing globals, so **the order of the `<script>` ta
 |---|---|
 | Student-facing wording | `js/i18n/he.js`, `ar.js` **and** `en.js` |
 | A dropdown's option labels | `js/i18n/labels.js` and the question's options in `js/data/questions.js` |
-| The file checks | `validate()` in `js/lib/validate.js` |
+| The conversation file checks | `api/src/lib/transcript.ts`, then `npm run build` in `api/` (update `describeRules()` too) |
 | The transcription prompt | `js/lib/prompt.js` (keep its markers in sync with `validate()`) |
 | Colors / dark mode | `css/tokens.css` |
 | A dashboard tab | its file in `js/researcher/` |
