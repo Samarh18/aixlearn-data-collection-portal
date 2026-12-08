@@ -2,7 +2,7 @@
 
 Website for collecting the conversations Technion students have with AI tools while studying. Built by the LALD Lab. Students register once and upload conversations as `.txt` files; researchers manage everything from a dashboard.
 
-**Status: front-end prototype.** Mock data only, nothing is saved, and a reload resets everything. Backend (Azure Static Web Apps + Functions, PostgreSQL, Blob Storage, Communication Services Email, Key Vault) is not started.
+**Status: front-end prototype, backend in progress.** The website still runs on mock data: nothing is saved and a reload resets everything. The backend in `api/` has the database, sign-in and registration, and is not connected to the website or deployed yet.
 
 ## Run it
 
@@ -12,10 +12,15 @@ No build step and no dependencies. Open `index.html` in a browser, or serve the 
 python3 -m http.server 8000
 ```
 
+## Backend
+
+Azure Functions (TypeScript, Node 22) with PostgreSQL. `api/test/run.sh` runs the tests with a temporary database and made-up data (run `npm install` in `api/` first). To run the API itself, copy `api/local.settings.example.json` to `local.settings.json`, fill it in, load `api/db/schema.sql` and `seed.sql`, then `npm start`.
+
 ## Layout
 
 ```
 index.html            page shell + the ordered list of scripts
+api/                  backend: db/ (tables), src/functions/ (endpoints), src/lib/, test/
 css/
   fonts.css           self-hosted IBM Plex (files in fonts/)
   tokens.css          colors, fonts, light/dark theme
@@ -30,7 +35,7 @@ js/
   i18n/               he.js, ar.js, en.js (student text), labels.js (dropdown labels), core.js (t())
   data/               option lists, questions, small selectors
   mock/               MOCK DATA (courses, rounds, participants, submissions, samples)
-  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), validate.js (email + file checks)
+  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), validate.js (email + file checks), codes.js (sign-in code limits)
   ui/                 DOM helpers, icons, form helpers, copy-to-clipboard
   state.js            mutable app state
   student/            signin, register (+ profile edit), home (upload, submissions, withdrawal)

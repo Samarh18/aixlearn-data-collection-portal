@@ -7,6 +7,7 @@
 .btn.small{padding:5px 12px;font-size:13px}
 .linkbtn{background:none;border:0;color:var(--accent);font:inherit;cursor:pointer;padding:0;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1px}
 .linkbtn:hover{text-decoration-thickness:2px}
+.linkbtn:disabled{color:var(--muted);cursor:default;text-decoration:none}
 
 .btn.small svg{vertical-align:-3px}
 .btn.ghost.small{display:inline-flex;align-items:center;gap:6px}

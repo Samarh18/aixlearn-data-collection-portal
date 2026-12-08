@@ -9,7 +9,7 @@ T.he={
  emailLabel:"מייל טכניוני",emailHint:"כתובת שמסתיימת ב־technion.ac.il",
  sendCode:"שליחת קוד",codeSentTo:"שלחנו קוד אל {e}. הקוד תקף ל־10 דקות.",
  protoCode:"פרוטוטייפ: הקוד הוא {c}. באתר האמיתי הוא יגיע במייל.",
- codeLabel:"קוד בן 6 ספרות",verify:"כניסה",diffEmail:"שימוש במייל אחר",resend:"שליחת קוד חדש",newCode:"שלחנו קוד חדש.",
+ codeLabel:"קוד בן 6 ספרות",verify:"כניסה",diffEmail:"שימוש במייל אחר",resend:"שליחת קוד חדש",resendIn:"אפשר לשלוח קוד חדש בעוד {s}",codeLimit:"הגעתם למגבלה של 5 קודים. נסו שוב בעוד שעה.",newCode:"שלחנו קוד חדש.",
  errEmail:"יש להשתמש בכתובת טכניונית (שמסתיימת ב־technion.ac.il).",errCode:"הקוד שגוי או שפג תוקפו. בדקו את המייל האחרון ונסו שוב.",
  demoHint:"לבדיקת הפרוטוטייפ בלבד",demoReturning:"כניסה כסטודנט/ית חוזר/ת",demoNew:"כניסה כסטודנט/ית חדש/ה",
  stepSigned:"מחוברים",stepRegister:"הרשמה (פעם אחת)",stepUpload:"העלאת שיחות",

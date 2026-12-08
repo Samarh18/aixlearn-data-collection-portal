@@ -1,0 +1,150 @@
+// Sign-in and registration against a running API. Every name and number here is made up.
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const API = process.env.API;
+const psql = sql => execFileSync(`${process.env.PGBIN ?? "/opt/homebrew/opt/postgresql@16/bin"}/psql`,
+  ["-tA", "-d", process.env.DATABASE_URL, "-c", sql]).toString().trim();
+const lastCode = email => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n")
+  .map(line => JSON.parse(line)).filter(m => m.email === email).at(-1)?.code;
+const wrong = code => String((Number(code) + 1) % 1_000_000).padStart(6, "0");
+
+async function call(method, path, { body, cookie, type = "application/json", address = "10.0.0.1" } = {}) {
+  const headers = { "x-forwarded-for": address };
+  if (body) headers["content-type"] = type;
+  if (cookie) headers.cookie = cookie;
+  const res = await fetch(`${API}${path}`, { method, headers, body: body && JSON.stringify(body) });
+  const text = await res.text();
+  return { status: res.status, body: text ? JSON.parse(text) : null, setCookie: res.headers.get("set-cookie") ?? "" };
+}
+async function signIn(email, role = "student") {
+  psql("DELETE FROM rate_limits");
+  await call("POST", "/auth/code", { body: { email, role, language: "en" } });
+  const res = await call("POST", "/auth/verify", { body: { email, role, code: lastCode(email) } });
+  assert.equal(res.status, 200);
+  return res.setCookie.split(";")[0];
+}
+
+const form = {
+  first: "Samar", last: "Test", idnum: "000000000", backup: "", year: "Year 2", faculty: "Other",
+  facultyOther: "Made-up faculty", gpa: 0, prev: "No", recontact: false, custom: {},
+  consentParticipate: true, consentGrades: true, language: "ar",
+};
+const A = "student.a@campus.technion.ac.il";
+const B = "student.b@campus.technion.ac.il";
+
+test("only Technion addresses get a code", async () => {
+  for (const email of ["someone@example.com", "x@technion.ac.il.example.com", ""]) {
+    const res = await call("POST", "/auth/code", { body: { email } });
+    assert.deepEqual([res.status, res.body.error], [400, "errEmail"]);
+  }
+});
+
+test("non-JSON requests are refused", async () => {
+  const res = await call("POST", "/auth/code", { body: { email: A }, type: "text/plain" });
+  assert.equal(res.status, 400);
+});
+
+test("a code works once, and the database holds no readable code", async () => {
+  psql("DELETE FROM rate_limits");
+  await call("POST", "/auth/code", { body: { email: A } });
+  const code = lastCode(A);
+  assert.match(code, /^\d{6}$/);
+  assert.equal(psql(`SELECT position(convert_to('${code}','UTF8') in code_hash) FROM sign_in_codes`), "0");
+
+  const first = await call("POST", "/auth/verify", { body: { email: A, code } });
+  assert.deepEqual(first.body, { role: "student", registered: false });
+  assert.match(first.setCookie, /HttpOnly/i);
+  assert.match(first.setCookie, /Secure/i);
+  assert.match(first.setCookie, /SameSite=Strict/i);
+  const again = await call("POST", "/auth/verify", { body: { email: A, code } });
+  assert.equal(again.body.error, "errCode");
+});
+
+test("five wrong guesses kill the code", async () => {
+  psql("DELETE FROM rate_limits");
+  await call("POST", "/auth/code", { body: { email: A } });
+  const code = lastCode(A);
+  for (let i = 0; i < 5; i++) await call("POST", "/auth/verify", { body: { email: A, code: wrong(code) } });
+  const res = await call("POST", "/auth/verify", { body: { email: A, code } });
+  assert.equal(res.body.error, "errCode");
+});
+
+test("an expired code is refused", async () => {
+  psql("DELETE FROM rate_limits");
+  await call("POST", "/auth/code", { body: { email: A } });
+  psql("UPDATE sign_in_codes SET expires_at = now() - interval '1 second'");
+  const res = await call("POST", "/auth/verify", { body: { email: A, code: lastCode(A) } });
+  assert.equal(res.body.error, "errCode");
+});
+
+test("codes are rate limited per address and per network", async () => {
+  psql("DELETE FROM rate_limits");
+  assert.equal((await call("POST", "/auth/code", { body: { email: A } })).status, 200);
+  assert.equal((await call("POST", "/auth/code", { body: { email: A } })).body.error, "errWait");
+  let last;
+  for (let i = 0; i < 101; i++) last = await call("POST", "/auth/code", { body: { email: `n${i}@technion.ac.il` }, address: "10.9.9.9" });
+  assert.deepEqual([last.status, last.body.error], [429, "errTooMany"]);
+});
+
+test("register, read back, edit", async () => {
+  const cookie = await signIn(A);
+  assert.equal((await call("GET", "/me", { cookie })).body.profile, null);
+
+  const noConsent = await call("POST", "/me", { cookie, body: { ...form, consentGrades: false } });
+  assert.deepEqual(noConsent.body.fields, ["consent"]);
+  const bad = await call("POST", "/me", { cookie, body: { ...form, idnum: "12", year: "Year 9", gpa: 101, facultyOther: "" } });
+  assert.deepEqual(bad.body.fields.sort(), ["facultyOther", "gpa", "idnum", "year"]);
+
+  const made = await call("POST", "/me", { cookie, body: form });
+  assert.equal(made.status, 201);
+  assert.match(made.body.pid, /^P\d+$/);
+  assert.equal(made.body.tickets, 0);
+  assert.equal(made.body.profile.idnum, "000000000");
+  assert.equal((await call("POST", "/me", { cookie, body: form })).status, 409);
+
+  // The ID number is not stored readably.
+  assert.equal(psql("SELECT position(convert_to('000000000','UTF8') in id_number_enc) FROM identities"), "0");
+  assert.equal(psql("SELECT version || ' ' || language FROM consents"), "placeholder ar");
+
+  const edited = await call("PUT", "/me", { cookie, body: { ...form, first: "Edited", recontact: true } });
+  assert.deepEqual([edited.body.profile.first, edited.body.profile.recontact], ["Edited", true]);
+  assert.equal(psql("SELECT count(*) FROM consents"), "2");
+});
+
+test("custom questions are checked, and retired answers are kept", async () => {
+  psql(`INSERT INTO questions (id, scope, type, text, options, position) VALUES
+        ('q_test', 'Profile', 'choice', '{"en":"Test?"}', '[{"v":"Yes"},{"v":"No"}]', 99)`);
+  const cookie = await signIn(A);
+  assert.deepEqual((await call("PUT", "/me", { cookie, body: form })).body.fields, ["q_test"]);
+  const ok = await call("PUT", "/me", { cookie, body: { ...form, custom: { q_test: "Yes", stray: "x" } } });
+  assert.deepEqual(ok.body.profile.custom, { q_test: "Yes" });
+  psql("UPDATE questions SET retired = true WHERE id = 'q_test'");
+  const later = await call("PUT", "/me", { cookie, body: form });
+  assert.deepEqual(later.body.profile.custom, { q_test: "Yes" });
+});
+
+test("students only see themselves, and signing out ends the session", async () => {
+  const cookie = await signIn(B);
+  assert.equal((await call("GET", "/me", { cookie })).body.profile, null);
+  assert.equal((await call("PUT", "/me", { cookie, body: form })).status, 404);
+  await call("POST", "/auth/signout", { cookie });
+  assert.equal((await call("GET", "/me", { cookie })).status, 401);
+  assert.equal((await call("GET", "/me")).status, 401);
+});
+
+test("only listed researchers get a researcher code", async () => {
+  psql("DELETE FROM rate_limits");
+  const res = await call("POST", "/auth/code", { body: { email: B, role: "researcher" } });
+  assert.deepEqual(res.body, { ok: true });
+  assert.equal(psql(`SELECT count(*) FROM sign_in_codes WHERE email = '${B}'`), "0");
+
+  const email = "researcher.test@technion.ac.il";
+  const cookie = await signIn(email, "researcher");
+  assert.equal((await call("GET", "/me", { cookie })).body.role, "researcher");
+  assert.equal((await call("POST", "/me", { cookie, body: form })).status, 403);
+  psql(`DELETE FROM researchers WHERE email = '${email}'`);
+  assert.equal((await call("GET", "/me", { cookie })).status, 401);
+});

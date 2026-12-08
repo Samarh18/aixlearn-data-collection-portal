@@ -125,6 +125,13 @@ CREATE TABLE sessions (
   expires_at timestamptz NOT NULL
 );
 
+-- Sign-in attempt counters. The key is a keyed hash, never a readable address.
+CREATE TABLE rate_limits (
+  key          bytea PRIMARY KEY,
+  window_start timestamptz NOT NULL,
+  hits         integer NOT NULL
+);
+
 CREATE TABLE draws (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   round_id   text NOT NULL REFERENCES rounds,

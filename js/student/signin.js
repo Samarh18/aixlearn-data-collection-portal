@@ -23,9 +23,11 @@ function bindSignin(){
  $("#si-demo").onclick=()=>{S.me=participants[0];S.step="home";render()};
  $("#si-new").onclick=()=>{S.email="new.student@campus.technion.ac.il";S.step="register";render()};
  $("#si-research").onclick=()=>setView("research");
- if(!S.codeSent){$("#si-send").onclick=()=>{const v=$("#si-email").value;if(!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();S.codeSent=true;render()}}
+ if(!S.codeSent){$("#si-send").onclick=()=>{const v=$("#si-email").value;if(!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();requestCode(S.email);S.codeSent=true;render()}}
  else{$("#si-back").onclick=()=>{S.codeSent=false;render()};
-  $("#si-resend").onclick=()=>toast(t("newCode"));
+  const countdown=()=>codeCountdown($("#si-resend"),S.email,t("resend"),s=>t("resendIn",{s}),t("codeLimit"));
+  $("#si-resend").onclick=()=>{if(requestCode(S.email))toast(t("newCode"));countdown()};
+  countdown();
   $("#si-verify").onclick=()=>{if($("#si-code").value.trim()!==DEMO_CODE)return err(t("errCode"));
    const ex=participants.find(p=>p.email===S.email&&!p.withdrawn);if(ex){S.me=ex;S.step="home"}else S.step="register";render()}}
 }
