@@ -14,7 +14,7 @@ python3 -m http.server 8000
 
 ## Backend
 
-Azure Functions (TypeScript, Node 22) with PostgreSQL. `api/test/run.sh` runs the tests with a temporary database and made-up data (run `npm install` in `api/` first). To run the API itself, copy `api/local.settings.example.json` to `local.settings.json`, fill it in, load `api/db/schema.sql` and `seed.sql`, then `npm start`.
+Azure Functions (TypeScript, Node 22) with PostgreSQL. `api/test/run.sh` runs the tests with a temporary database and made-up data (run `npm install` in `api/` first). To try the website connected to the backend, run `./api/dev.sh` and open http://localhost:8000: data stays on your computer and sign-in codes are printed in the terminal. To run only the API, copy `api/local.settings.example.json` to `local.settings.json`, fill it in, load `api/db/schema.sql` and `seed.sql`, then `npm start`.
 
 ## Layout
 
@@ -35,11 +35,12 @@ js/
   i18n/               he.js, ar.js, en.js (student text), labels.js (dropdown labels), core.js (t())
   data/               option lists, questions, small selectors
   mock/               MOCK DATA (courses, rounds, participants, submissions, samples)
-  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), transcript.js (conversation rules, generated from api/src/lib/transcript.ts), validate.js (email + file checks), codes.js (sign-in code limits)
+  lib/                prompt.js (transcription prompt students paste into their AI tool; its markers must match validate.js), transcript.js (conversation rules, generated from api/src/lib/transcript.ts), validate.js (email + file checks), api.js (server calls), codes.js (sign-in code limits)
   ui/                 DOM helpers, icons, form helpers, copy-to-clipboard
   state.js            mutable app state
   student/            signin, register (+ profile edit), home (upload, submissions, withdrawal)
   researcher/         signin, dashboard shell, one file per tab, csv
+  live.js             used only with the backend (LIVE in config.js)
   app.js              render() and language switching; loaded last
 ```
 

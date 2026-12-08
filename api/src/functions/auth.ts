@@ -3,7 +3,7 @@ import { randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "../db";
 import { clientAddress, fail, isTechnion, readJson, str } from "../lib/http";
 import { CODE_MAIL, Language, sendCode } from "../lib/mail";
-import { allow } from "../lib/ratelimit";
+import { waitFor } from "../lib/ratelimit";
 import { keyedHash } from "../lib/secrets";
 import { clearedCookie, getSession, Role, startSession } from "../lib/session";
 
@@ -35,9 +35,14 @@ app.http("auth-code", {
     await db().query("DELETE FROM rate_limits WHERE window_start < now() - interval '1 day'");
 
     // Per network is generous: many students share one campus address.
-    if (!(await allow(`net:${clientAddress(request)}`, 100, 3600))) return fail(429, "errTooMany");
-    if (!(await allow(`gap:${who.email}`, 1, 60))) return fail(429, "errWait");
-    if (!(await allow(`mail:${who.email}`, 5, 3600))) return fail(429, "errTooMany");
+    for (const [key, limit, seconds, error] of [
+      [`net:${clientAddress(request)}`, 100, 3600, "errBusy"],
+      [`gap:${who.email}`, 1, 60, "errWait"],
+      [`mail:${who.email}`, 5, 3600, "errTooMany"],
+    ] as const) {
+      const retryAfter = await waitFor(key, limit, seconds);
+      if (retryAfter) return fail(429, error, { retryAfter });
+    }
 
     // Same answer whether or not an address is on the researcher list.
     if (who.role === "researcher" && !(await isResearcher(who.email))) return { jsonBody: { ok: true } };

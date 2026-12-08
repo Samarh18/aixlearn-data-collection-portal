@@ -56,6 +56,7 @@ function homeView(){
  const exam=d.purpose==="Exam prep",moedB=exam&&d.moed==="Moed B";
  return `<div class="stack reg">
   <h2>${t("uploadTitle")}</h2>
+  ${LIVE?`<div class="proto"><span class="lbl">${t("demoHint")}</span><p dir="ltr">Uploads are not saved yet: they disappear when you reload. Your registration is saved.</p></div>`:""}
   <section class="tkstrip" aria-label="${esc(t("haveNow"))}">
    <div class="tkstub">
     <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
@@ -154,5 +155,5 @@ function bindHome(){
  md.onclick=e=>{if(e.target===md)closeMd()};
  md.onkeydown=e=>{if(e.key==="Escape")closeMd()};
  document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>openMd(b,t("rmQ"),t("rmQBody"),t("rmYes"),()=>{submissions=submissions.filter(s=>s.sid!==b.dataset.rm);S.lastResult=null;toast(t("deleted"));render()}));
- $("#me-withdraw").onclick=e=>openMd(e.currentTarget,t("wdQ"),t("wdQBody"),t("wdYes"),()=>{S.me.withdrawn=true;submissions=submissions.filter(s=>s.pid!==S.me.pid);submissions.forEach(s=>{if(s.partnerEmails)s.partnerEmails=s.partnerEmails.filter(e=>e!==S.me.email.toLowerCase())});S=fresh();toast(t("withdrawn"));render();window.scrollTo({top:0})});
+ $("#me-withdraw").onclick=e=>openMd(e.currentTarget,t("wdQ"),t("wdQBody"),t("wdYes"),()=>{if(LIVE){closeMd();return toast("Withdrawal is not connected yet. Your registration is still saved.")}S.me.withdrawn=true;submissions=submissions.filter(s=>s.pid!==S.me.pid);submissions.forEach(s=>{if(s.partnerEmails)s.partnerEmails=s.partnerEmails.filter(e=>e!==S.me.email.toLowerCase())});S=fresh();toast(t("withdrawn"));render();window.scrollTo({top:0})});
 }

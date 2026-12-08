@@ -1,0 +1,91 @@
+// Local development: database, storage emulator, API and website on one address.
+// Test data and throwaway keys live in ~/.aixlearn-dev, outside the repo.
+import { execFileSync, spawn } from "node:child_process";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { createServer, request } from "node:http";
+import { homedir } from "node:os";
+import { extname, join, normalize, sep } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const api = fileURLToPath(new URL("..", import.meta.url));
+const site = join(api, "..");
+const home = process.env.AIXLEARN_DEV_DIR ?? join(homedir(), ".aixlearn-dev");
+const pgBin = process.env.PGBIN ?? "/opt/homebrew/opt/postgresql@16/bin";
+const SITE_PORT = Number(process.env.SITE_PORT ?? 8000), API_PORT = Number(process.env.API_PORT ?? 7088);
+const PG_PORT = Number(process.env.PG_PORT ?? 5498);
+const pg = (tool, args) => execFileSync(join(pgBin, tool), args, { stdio: ["ignore", "ignore", "inherit"] });
+
+if (process.argv.includes("--reset")) rmSync(home, { recursive: true, force: true });
+mkdirSync(home, { recursive: true, mode: 0o700 });
+
+const keysFile = join(home, "keys.json");
+if (!existsSync(keysFile)) {
+  writeFileSync(keysFile, JSON.stringify({ auth: randomBytes(32).toString("hex"), id: randomBytes(32).toString("base64") }), { mode: 0o600 });
+}
+const keys = JSON.parse(readFileSync(keysFile, "utf8"));
+const database = `postgres://localhost:${PG_PORT}/aixlearn_dev`;
+const mailFile = join(home, "mail.jsonl");
+writeFileSync(mailFile, "");
+
+const data = join(home, "pg"), fresh = !existsSync(data);
+if (fresh) pg("initdb", ["-D", data]);
+pg("pg_ctl", ["-D", data, "-o", `-p ${PG_PORT} -c unix_socket_directories=''`, "-l", join(home, "pg.log"), "-w", "start"]);
+const children = [];
+const stop = () => {
+  children.forEach(c => c.kill());
+  try { pg("pg_ctl", ["-D", data, "-m", "fast", "stop"]); } catch {}
+  process.exit();
+};
+process.on("SIGINT", stop);
+process.on("SIGTERM", stop);
+
+if (fresh) {
+  pg("createdb", ["-h", "localhost", "-p", String(PG_PORT), "aixlearn_dev"]);
+  const admins = [...readFileSync(join(site, "js/config.js"), "utf8").match(/const ADMINS=(\[.*?\])/)[1].matchAll(/"([^"]+)"/g)];
+  for (const file of ["db/schema.sql", "db/seed.sql"]) pg("psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", database, "-f", join(api, file)]);
+  for (const [, email] of admins) {
+    pg("psql", ["-q", "-d", database, "-c", `INSERT INTO researchers (email) VALUES ('${email.toLowerCase().replace(/'/g, "''")}') ON CONFLICT DO NOTHING`]);
+  }
+}
+
+const log = name => openSync(join(home, `${name}.log`), "w");
+children.push(spawn("azurite", ["--silent", "--location", join(home, "azurite")], { stdio: ["ignore", log("azurite"), log("azurite-err")] }));
+const funcLog = log("func");
+children.push(spawn("func", ["start", "--port", String(API_PORT)], {
+  cwd: api, stdio: ["ignore", funcLog, funcLog],
+  env: { ...process.env, FUNCTIONS_WORKER_RUNTIME: "node", AzureWebJobsStorage: "UseDevelopmentStorage=true",
+    DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, MAIL_MODE: "local", MAIL_FILE: mailFile },
+}));
+children.forEach(c => c.on("error", error => { console.error(error.message); stop(); }));
+
+// Sign-in codes are printed here instead of being emailed.
+let seen = 0;
+setInterval(() => {
+  if (statSync(mailFile).size === seen) return;
+  const text = readFileSync(mailFile, "utf8");
+  for (const line of text.slice(seen).trim().split("\n")) {
+    const { email, code } = JSON.parse(line);
+    console.log(`\n  Sign-in code for ${email}:  ${code}`);
+  }
+  seen = statSync(mailFile).size;
+}, 500);
+
+const TYPES = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".woff2": "font/woff2" };
+createServer((req, res) => {
+  const path = new URL(req.url, "http://localhost").pathname;
+  if (path.startsWith("/api/")) {
+    const forward = request({ port: API_PORT, path: req.url, method: req.method, headers: { ...req.headers, "x-forwarded-for": "127.0.0.1" } },
+      answer => { res.writeHead(answer.statusCode, answer.headers); answer.pipe(res); });
+    forward.on("error", () => { res.writeHead(503).end(); });
+    req.pipe(forward);
+    return;
+  }
+  // Only the website's own files: never api/, docs/ or .git.
+  const file = normalize(join(site, path === "/" ? "index.html" : path));
+  const allowed = file === join(site, "index.html") || ["css", "js", "fonts"].some(d => file.startsWith(join(site, d) + sep));
+  if (!allowed || !existsSync(file) || !statSync(file).isFile()) return void res.writeHead(404).end();
+  let body = readFileSync(file);
+  if (file === join(site, "js", "config.js")) body = body.toString().replace("const LIVE=false;", "const LIVE=true;");
+  res.writeHead(200, { "content-type": TYPES[extname(file)] ?? "application/octet-stream", "cache-control": "no-store" }).end(body);
+}).listen(SITE_PORT, "localhost", () => console.log(`Starting... open http://localhost:${SITE_PORT} in a few seconds. Ctrl+C stops everything.`));

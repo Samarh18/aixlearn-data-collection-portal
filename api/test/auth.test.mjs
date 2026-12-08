@@ -83,10 +83,12 @@ test("an expired code is refused", async () => {
 test("codes are rate limited per address and per network", async () => {
   psql("DELETE FROM rate_limits");
   assert.equal((await call("POST", "/auth/code", { body: { email: A } })).status, 200);
-  assert.equal((await call("POST", "/auth/code", { body: { email: A } })).body.error, "errWait");
+  const soon = (await call("POST", "/auth/code", { body: { email: A } })).body;
+  assert.equal(soon.error, "errWait");
+  assert.ok(soon.retryAfter > 50 && soon.retryAfter <= 60);
   let last;
   for (let i = 0; i < 101; i++) last = await call("POST", "/auth/code", { body: { email: `n${i}@technion.ac.il` }, address: "10.9.9.9" });
-  assert.deepEqual([last.status, last.body.error], [429, "errTooMany"]);
+  assert.deepEqual([last.status, last.body.error], [429, "errBusy"]);
 });
 
 test("register, read back, edit", async () => {

@@ -51,7 +51,18 @@ function bindRegister(){
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
   const f={first:g("#rg-first"),last:g("#rg-last"),idnum:g("#rg-id"),backup:g("#rg-backup"),year:g("#rg-year"),yearOther:otherVal("rg-year"),faculty:g("#rg-fac"),facultyOther:otherVal("rg-fac"),gpa:Number(g("#rg-gpa"))||0,prev:g("#rg-prev"),recontact:$("#c-recontact").checked,custom:cust};
+  if(LIVE)return busy($("#rg-save"),()=>saveLive(f,ed));
   if(ed){Object.assign(S.me,f);S.step="home";toast(t("profileUpdated"))}
   else{const p=Object.assign({pid:"P"+(1001+participants.length),email:S.email,consentGrades:true,withdrawn:false,joined:"R1"},f);participants.push(p);S.me=p;S.step="home";toast(t("registered"))}
   render();window.scrollTo({top:0})};
+}
+// Server field name -> the input to highlight.
+const FIELD_INPUT={first:"#rg-first",last:"#rg-last",idnum:"#rg-id",backup:"#rg-backup",year:"#rg-year",yearOther:"#rg-year-other",faculty:"#rg-fac",facultyOther:"#rg-fac-other",gpa:"#rg-gpa",prev:"#rg-prev"};
+async function saveLive(f,ed){
+ const r=await api(ed?"PUT":"POST","/me",ed?f:{...f,consentParticipate:true,consentGrades:true,language:lang});
+ if(r.status===401)return signedOut();
+ if(r.error==="alreadyRegistered"){await enterStudent();return}
+ if(!r.ok){const e=$("#rg-err");e.textContent=t(r.error==="invalid"?"errSave":"errServer");e.hidden=false;
+  const bad=(r.data.fields||[]).map(x=>$(FIELD_INPUT[x]||"#cq-"+x.replace(/_other$/,"-other"))).filter(Boolean);if(bad.length)flag(bad);return}
+ showMe(r.data);toast(t(ed?"profileUpdated":"registered"));render();window.scrollTo({top:0});
 }
