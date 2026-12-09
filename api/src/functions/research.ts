@@ -1,7 +1,7 @@
 import { app, HttpRequest, HttpResponseInit } from "@azure/functions";
 import { db } from "../db";
 import { fail } from "../lib/http";
-import { loadSubmissions } from "../lib/records";
+import { loadSubmissions, shortCodeMap } from "../lib/records";
 import { getSession, Session } from "../lib/session";
 import { getFile } from "../lib/storage";
 import { decodeText } from "../lib/transcript";
@@ -27,7 +27,7 @@ const numberFrom = (value: string, prefix: string) => new RegExp(`^${prefix}(\\d
 // Research data only: no names, emails or ID numbers.
 researcherRoute("research-data", "research/data", ["GET"], async () => {
   const participants = await db().query(
-    `SELECT 'P' || p.id AS pid, f.faculty, coalesce(f.faculty_other, '') AS "facultyOther", f.year,
+    `SELECT 'P' || p.id AS pid, p.code, f.faculty, coalesce(f.faculty_other, '') AS "facultyOther", f.year,
             coalesce(f.year_other, '') AS "yearOther", f.gpa::float AS gpa, f.previous_participation AS prev, f.custom,
             p.joined_round AS joined,
             c.grades AS "consentGrades", c.recontact, false AS withdrawn
@@ -40,7 +40,13 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
      FROM rounds ORDER BY opens DESC`);
   // Unregistered partners are only counted here; their addresses need "Show identity".
   const submissions = (await loadSubmissions()).map(({ unregistered, ...s }) => ({ ...s, unregisteredCount: unregistered.length }));
-  return { jsonBody: { participants: participants.rows, submissions, rounds: rounds.rows } };
+  const short = await shortCodeMap();
+  return {
+    jsonBody: {
+      participants: participants.rows.map(p => ({ ...p, short: short.get(p.code) ?? p.code })),
+      submissions, rounds: rounds.rows,
+    },
+  };
 });
 
 researcherRoute("research-identity", "research/identity/{pid}", ["POST"], async (request, session) => {

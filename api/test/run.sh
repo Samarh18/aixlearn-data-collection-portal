@@ -9,6 +9,7 @@ work=$(mktemp -d)
 export DATABASE_URL="postgres://localhost:5499/aixlearn_test"
 export AUTH_SECRET="test-only-secret-test-only-secret-0000"
 export ID_KEY="$(head -c 32 /dev/urandom | base64)"
+export PSEUDONYM_KEY="$(head -c 32 /dev/urandom | xxd -p -c 64)"
 export MAIL_MODE=local MAIL_FILE="$work/mail.jsonl"
 # Its own storage emulator and throwaway account, so it never touches the one dev.sh uses.
 export AZURITE_ACCOUNTS="aixtest:$(head -c 64 /dev/urandom | base64 | tr -d '\n')"

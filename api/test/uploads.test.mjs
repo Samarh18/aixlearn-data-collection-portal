@@ -139,6 +139,10 @@ test("researchers see ids, not identities, and reveals are logged", async () => 
   const data = (await call("GET", "/research/data", { cookie: r })).body;
   assert.equal(JSON.stringify(data).includes("@"), false, "no email addresses");
   assert.equal(JSON.stringify(data).includes("Student A"), false, "no names");
+  const mine = data.participants.find(p => p.pid === data.submissions[0].pid);
+  assert.match(mine.code, /^P_[0-9a-f]{64}$/);
+  assert.equal(mine.short, mine.code.slice(0, 10));
+  assert.ok(data.submissions[0].file.includes(`-${mine.short}-`), "file names carry the short code");
   const joint = data.submissions.find(s => s.partner === "Yes");
   assert.equal(joint.partnerPids.length, 1);
   assert.equal(joint.unregisteredCount, 1);

@@ -37,6 +37,7 @@ CREATE TABLE researchers (
 CREATE TABLE participants (
   id           bigint GENERATED ALWAYS AS IDENTITY (START WITH 1001) PRIMARY KEY,
   email        text NOT NULL UNIQUE CHECK (email = lower(email)),
+  code         text NOT NULL UNIQUE CHECK (code ~ '^P_[0-9a-f]{64}$'),   -- research code, see lib/secrets.ts
   joined_round text REFERENCES rounds,
   created_at   timestamptz NOT NULL DEFAULT now()
 );

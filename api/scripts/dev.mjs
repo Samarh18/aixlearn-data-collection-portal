@@ -21,9 +21,14 @@ mkdirSync(home, { recursive: true, mode: 0o700 });
 
 const keysFile = join(home, "keys.json");
 if (!existsSync(keysFile)) {
-  writeFileSync(keysFile, JSON.stringify({ auth: randomBytes(32).toString("hex"), id: randomBytes(32).toString("base64") }), { mode: 0o600 });
+  writeFileSync(keysFile, JSON.stringify({ auth: randomBytes(32).toString("hex"), id: randomBytes(32).toString("base64"), pseudonym: randomBytes(32).toString("hex") }), { mode: 0o600 });
 }
 const keys = JSON.parse(readFileSync(keysFile, "utf8"));
+// Older key files have no pseudonym key yet. This is a throwaway one, never the key of the real waves.
+if (!keys.pseudonym) {
+  keys.pseudonym = randomBytes(32).toString("hex");
+  writeFileSync(keysFile, JSON.stringify(keys), { mode: 0o600 });
+}
 const database = `postgres://localhost:${PG_PORT}/aixlearn_dev`;
 // A storage emulator of its own, with a new account key every run.
 const key = randomBytes(64).toString("base64");
@@ -61,7 +66,7 @@ const funcLog = log("func");
 children.push(spawn("func", ["start", "--port", String(API_PORT)], {
   cwd: api, stdio: ["ignore", funcLog, funcLog],
   env: { ...process.env, FUNCTIONS_WORKER_RUNTIME: "node", AzureWebJobsStorage: storage, STORAGE_CONNECTION: storage,
-    DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, MAIL_MODE: "local", MAIL_FILE: mailFile },
+    DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, PSEUDONYM_KEY: keys.pseudonym, MAIL_MODE: "local", MAIL_FILE: mailFile },
 }));
 children.forEach(c => c.on("error", error => { console.error(error.message); stop(); }));
 

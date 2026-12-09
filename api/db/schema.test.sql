@@ -12,7 +12,7 @@ BEGIN
   RAISE NOTICE 'ok: %', label;
 END $$;
 
-INSERT INTO participants (email) VALUES ('student.a.mock@technion.ac.il'), ('student.b.mock@technion.ac.il');
+INSERT INTO participants (email, code) VALUES ('student.a.mock@technion.ac.il', 'P_' || repeat('a', 64)), ('student.b.mock@technion.ac.il', 'P_' || repeat('b', 64));
 
 -- two conversations by A with the same assignment file, one by B with that file
 INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, joint, turns, text_sha256, blob_path) VALUES

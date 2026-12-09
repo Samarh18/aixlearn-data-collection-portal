@@ -3,7 +3,7 @@ import { db, transaction } from "../db";
 import { fail, readJson, str } from "../lib/http";
 import { Profile, readProfile } from "../lib/profile";
 import { loadQuestions } from "../lib/questions";
-import { decryptId, encryptId } from "../lib/secrets";
+import { decryptId, encryptId, pseudonymCode } from "../lib/secrets";
 import { clearedCookie, getSession, Session } from "../lib/session";
 import { purgeFiles } from "../lib/storage";
 
@@ -42,10 +42,10 @@ async function register(session: Session, body: Record<string, unknown>): Promis
 
   const created = await transaction(async client => {
     const inserted = await client.query(
-      `INSERT INTO participants (email, joined_round)
-       VALUES ($1, (SELECT id FROM rounds WHERE is_open AND current_date BETWEEN opens AND closes ORDER BY opens DESC LIMIT 1))
+      `INSERT INTO participants (email, code, joined_round)
+       VALUES ($1, $2, (SELECT id FROM rounds WHERE is_open AND current_date BETWEEN opens AND closes ORDER BY opens DESC LIMIT 1))
        ON CONFLICT (email) DO NOTHING RETURNING id`,
-      [session.email],
+      [session.email, pseudonymCode(session.email)],
     );
     const id: string | undefined = inserted.rows[0]?.id;
     if (!id) return false;
