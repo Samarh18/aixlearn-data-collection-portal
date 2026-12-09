@@ -12,6 +12,7 @@
     "start": "npm run build && func start"
   },
   "dependencies": {
+    "@azure/communication-email": "^1.1.0",
     "@azure/functions": "^4.17.1",
     "@azure/storage-blob": "^12.34.0",
     "@napi-rs/canvas": "^1.2.1",

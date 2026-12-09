@@ -1,0 +1,32 @@
+// Copies the website into the folder given, set up to talk to the real server.
+// Only index.html, css, js and fonts are published: never docs/, api/ or local files.
+import { cpSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const site = fileURLToPath(new URL("../../", import.meta.url));
+const out = process.argv[2];
+if (!out) throw new Error("usage: node make-site.mjs <empty folder>");
+for (const item of ["index.html", "css", "js", "fonts"]) {
+  cpSync(join(site, item), join(out, item), { recursive: true, filter: from => !from.endsWith(".DS_Store") });
+}
+
+const config = join(out, "js/config.js");
+let text = readFileSync(config, "utf8");
+for (const [name, value] of [["LIVE", "true"], ["ADMINS", "[]"], ["DEMO_CODE", '""']]) {
+  const line = new RegExp(`^const ${name}=.*;$`, "m");
+  if (!line.test(text)) throw new Error(`config.js: ${name} not found`);
+  text = text.replace(line, `const ${name}=${value};`);
+}
+writeFileSync(config, text);
+writeFileSync(join(out, "js/mock/participants.js"), "let participants=[];\n");
+
+writeFileSync(join(out, "staticwebapp.config.json"), JSON.stringify({
+  globalHeaders: {
+    "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    // Remove at launch if the portal should appear in search engines.
+    "X-Robots-Tag": "noindex, nofollow",
+  },
+}, null, 2));

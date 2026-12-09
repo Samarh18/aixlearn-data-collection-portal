@@ -22,6 +22,10 @@ export const str = (value: unknown): string => (typeof value === "string" ? valu
 
 export const isTechnion = (email: string): boolean => /^[^\s@]+@([a-z0-9-]+\.)*technion\.ac\.il$/.test(email);
 
-// TO VERIFY ON AZURE: which X-Forwarded-For entry is the visitor behind Static Web Apps.
-export const clientAddress = (request: HttpRequest): string =>
-  (request.headers.get("x-forwarded-for") ?? "").split(",")[0].trim().replace(/:\d+$/, "") || "unknown";
+// Behind Static Web Apps the list ends "visitor, Microsoft proxy" (checked on Azure, December 2026).
+// Anything before those two was sent by the visitor and can be forged, so count from the end.
+export const clientAddress = (request: HttpRequest): string => {
+  const parts = (request.headers.get("x-forwarded-for") ?? "").split(",").map(p => p.trim());
+  const entry = parts.at(-2) ?? parts[0];
+  return /^(?:\[(.+)\]|([\d.]+))(?::\d+)?$/.exec(entry)?.slice(1).find(Boolean) ?? (entry || "unknown");
+};

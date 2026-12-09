@@ -1,6 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "../db";
+import { mayEnter } from "../lib/access";
 import { clientAddress, fail, isTechnion, readJson, str } from "../lib/http";
 import { CODE_MAIL, Language, sendCode } from "../lib/mail";
 import { forget, waitFor } from "../lib/ratelimit";
@@ -44,6 +45,7 @@ app.http("auth-code", {
       if (retryAfter) return fail(429, error, { retryAfter });
     }
 
+    if (!mayEnter(who.email)) return fail(403, "errNotOpen");
     // Same answer whether or not an address is on the researcher list.
     if (who.role === "researcher" && !(await isResearcher(who.email))) return { jsonBody: { ok: true } };
 
@@ -84,6 +86,7 @@ app.http("auth-verify", {
     // Single use: only the request that removes the code gets a session.
     const used = await db().query("DELETE FROM sign_in_codes WHERE email = $1 AND code_hash = $2", [who.email, rows[0].code_hash]);
     if (used.rowCount !== 1) return fail(400, "errCode");
+    if (!mayEnter(who.email)) return fail(400, "errCode");
     if (who.role === "researcher" && !(await isResearcher(who.email))) return fail(400, "errCode");
     // A used code lifts the one-a-minute wait, so signing out and back in works. The hourly limit stays.
     await forget(`gap:${who.email}`);

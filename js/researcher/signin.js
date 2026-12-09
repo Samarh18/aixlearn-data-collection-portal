@@ -17,7 +17,7 @@ function rSigninView(){
 function bindRSignin(){
  const err=m=>{const e=$("#ra-err");e.textContent=m;e.hidden=false};
  $("#ra-student").onclick=()=>setView("student");
- const TEXT={errServer:"We couldn't reach the server. Check your connection and try again.",errSend:"We couldn't send the email. Try again in a few minutes.",errBusy:"Too many requests from this network. Try again later.",errEmail:"Use your Technion address (ending in technion.ac.il).",errCode:"That code is incorrect or expired. Check the latest email and try again."};
+ const TEXT={errNotOpen:"The portal isn't open yet.",errServer:"We couldn't reach the server. Check your connection and try again.",errSend:"We couldn't send the email. Try again in a few minutes.",errBusy:"Too many requests from this network. Try again later.",errEmail:"Use your Technion address (ending in technion.ac.il).",errCode:"That code is incorrect or expired. Check the latest email and try again."};
  if(!R.codeSent){const send=$("#ra-send");send.onclick=()=>{const v=$("#ra-email").value.trim().toLowerCase();
   if(!isTechnion(v))return err(TEXT.errEmail);
   const next=()=>{R.email=v;R.codeSent=true;render()};
