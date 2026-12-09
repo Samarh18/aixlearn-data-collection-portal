@@ -7,7 +7,7 @@ T.en={
  signinTitle:"Sign in",
  signinIntro:"Enter your Technion email and we'll send a 6-digit code to it.",
  emailLabel:"Technion email",emailHint:"An address ending in technion.ac.il",
- sendCode:"Send code",codeSentTo:"We sent a code to {e}. It expires in 10 minutes.",
+ sendCode:"Send code",codeSentTo:"We sent a code to {e}. It expires in 10 minutes.",codeSlow:"The email can take a minute or two. If it doesn't arrive, check your spam folder.",
  protoCode:"Prototype: the code is {c}. On the real site it arrives by email.",
  codeLabel:"6-digit code",verify:"Sign in",diffEmail:"Use a different email",resend:"Send a new code",resendIn:"You can send a new code in {s}",codeLimit:"You've reached the limit of 5 codes. Try again in an hour.",newCode:"We sent a new code.",
  errEmail:"Use your Technion address (ending in technion.ac.il).",errCode:"That code is incorrect or expired. Check the latest email and try again.",

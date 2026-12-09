@@ -6,6 +6,7 @@ function rSigninView(){
   <p class="muted">The dashboard is for approved research staff only. We'll email a 6-digit code to your Technion address.</p>
   <label class="f">Staff email<input type="email" id="ra-email" dir="ltr" value="${esc(R.email)}" placeholder="name@technion.ac.il" autocomplete="email" ${R.codeSent?"readonly":""}></label>
   ${R.codeSent?`<p>${LIVE?"If this address has access, we sent":"We sent"} a code to ${esc(R.email)}. It expires in 10 minutes.</p>
+  ${LIVE?`<p class="muted" style="font-size:13px">The email can take a minute or two. If it doesn't arrive, check your spam folder.</p>`:""}
   <label class="f">6-digit code<input type="text" id="ra-code" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••"></label>
   <div class="row"><button class="btn" id="ra-verify">Sign in</button><button class="linkbtn" id="ra-resend">Send a new code</button><button class="linkbtn" id="ra-back">Use a different email</button></div>`
   :`<div class="row"><button class="btn" id="ra-send">Send code</button></div>`}
