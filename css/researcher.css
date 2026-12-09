@@ -42,3 +42,47 @@ label.inc:has(input:not(:checked)) span{color:var(--muted)}
 .opthead span{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:.04em}
 .iconbtn:disabled{color:var(--muted);cursor:default;background:none}
 @media (max-width:600px){.optrow{grid-template-columns:1fr;padding-bottom:8px;border-bottom:1px dashed var(--line)}.opthead{display:none}.optrow .iconbtn{justify-self:end}}
+
+/* Analysis tab charts. Two series colours, checked for colour-blind safety in both themes; one colour for single series. */
+.viz{--v-s1:#257de0;--v-s2:#f47230;--v-bar:var(--accent)}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .viz{--v-s1:#338ced;--v-s2:#e76624}}
+:root[data-theme="dark"] .viz{--v-s1:#338ced;--v-s2:#e76624}
+.vfilters{display:flex;flex-wrap:wrap;gap:12px;align-items:flex-end}
+.vfilters label.f{flex:1 1 150px;max-width:220px}
+.vfilters .linkbtn{padding-bottom:10px}
+.vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
+.vsub{font-size:13px;margin-top:4px}
+.vbars{display:flex;flex-direction:column;gap:8px}
+.vrow{display:grid;grid-template-columns:minmax(90px,170px) 1fr 40px;gap:12px;align-items:center;font-size:13px;border-radius:6px}
+.vrow .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.vrow .track{background:var(--sunk);border-radius:4px;height:10px}
+.vrow .vfill{background:var(--v-bar);height:100%;border-radius:0 4px 4px 0;min-width:2px}
+.vrow .n{text-align:end;font-variant-numeric:tabular-nums;color:var(--fg)}
+.vrow.two .pair{display:flex;flex-direction:column;gap:2px}
+.vrow.two .n{line-height:1.25;font-size:12px}
+.vrow:hover .vfill,.vrow:focus-visible .vfill{filter:brightness(1.15)}
+.vrow:focus-visible,.hcell:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.vlegend{display:flex;gap:16px;font-size:12.5px;color:var(--muted)}
+.vlegend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-inline-end:6px}
+.hist{display:grid;grid-template-columns:auto 1fr;gap:8px;font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.hy{display:flex;flex-direction:column;justify-content:space-between;height:170px;text-align:end}
+.hy span{line-height:0;transform:translateY(0)}
+.hplot{position:relative;min-width:0}
+.hgrid{position:absolute;inset:0 0 auto 0;height:170px;display:flex;flex-direction:column;justify-content:space-between;pointer-events:none}
+.hgrid i{border-top:1px solid var(--line);height:0}
+.hcols{position:relative;display:flex;height:170px;gap:2px}
+.hcell{flex:1;min-width:0;display:flex;align-items:flex-end;justify-content:center;border-radius:4px}
+.hb{width:100%;max-width:24px;background:var(--v-bar);border-radius:4px 4px 0 0;min-height:0}
+.hcell:hover .hb,.hcell:focus-visible .hb{filter:brightness(1.15)}
+.hx{display:flex;gap:2px;margin-top:6px}
+.hx span{flex:1;min-width:0;text-align:center;white-space:nowrap;overflow:visible}
+.vtable{font-size:13px}
+.vtable summary{cursor:pointer;color:var(--muted);width:max-content}
+.vtable summary:hover{color:var(--fg)}
+.vtable .tablewrap{margin-top:8px;max-height:260px;overflow:auto}
+.vtip{position:fixed;z-index:50;background:var(--fg);color:var(--bg);border-radius:8px;padding:6px 10px;font-size:12px;display:flex;flex-direction:column;gap:1px;pointer-events:none;max-width:260px;box-shadow:var(--shadow)}
+.vtip[hidden]{display:none}
+.vtip b{font-size:13px;font-weight:600}
+.vtip span{opacity:.8}
+.vfilters label.f{flex:1 1 120px;max-width:190px}
+.viz .stats{grid-template-columns:repeat(auto-fit,minmax(138px,1fr))}

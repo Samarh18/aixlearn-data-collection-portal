@@ -32,6 +32,7 @@ export async function loadSubmissions(participantId?: string) {
       partner: r.joint === null ? "" : r.joint ? "Yes" : "No", date: r.day, round: r.round_id, custom: r.custom,
       ok: true, error: "", turns: r.turns, studentTurns: r.student_turns, modelTurns: r.model_turns,
       studentWords: r.student_words, modelWords: r.model_words, warnings: r.warnings,
+      format: r.format, studentLabels: r.student_labels, modelLabels: r.model_labels,
       file: `AIX-${sid}-${code}-${course}.txt`,
       pdf: r.pdf_id ? { id: r.pdf_id, name: `AIX-${sid}-${code}-${course}-assignment.pdf` } : null,
       partnerPids: (r.partner_ids as string[]).map(id => `P${id}`), unregistered: r.unregistered as string[],

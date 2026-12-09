@@ -46,6 +46,6 @@ async function startLive(){
  questions.splice(0,questions.length,...c.data.questions.map(x=>({...x,retired:false})));
  checkLimits=c.data.limits;
  const me=await api("GET","/me");
- if(me.ok&&me.data.role==="researcher"){R={email:me.data.email,codeSent:false,in:true};await loadResearch();return}
+ if(me.ok&&me.data.role==="researcher"){R={email:me.data.email,codeSent:false,in:true};view="research";await loadResearch();return}
  if(!await enterStudent())render();
 }
