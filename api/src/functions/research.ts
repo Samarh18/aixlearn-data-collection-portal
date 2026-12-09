@@ -1,7 +1,8 @@
 import { app, HttpRequest, HttpResponseInit } from "@azure/functions";
 import { db } from "../db";
-import { fail } from "../lib/http";
-import { loadSubmissions, shortCodeMap } from "../lib/records";
+import { conversationsCsv, parseIds, participantsCsv, readConversations, turnsCsv } from "../lib/exports";
+import { fail, readJson } from "../lib/http";
+import { loadSubmissions, shortCodeMap, sidOf } from "../lib/records";
 import { getSession, Session } from "../lib/session";
 import { getFile } from "../lib/storage";
 import { decodeText } from "../lib/transcript";
@@ -84,4 +85,27 @@ researcherRoute("research-recontact", "research/recontact", ["POST"], async (_re
      WHERE (SELECT recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) ORDER BY p.id`);
   await audit(session.email, "recontact emails downloaded", `${rows.length} address(es)`);
   return { jsonBody: { emails: Object.fromEntries(rows.map(r => [`P${r.id}`, r.email])) } };
+});
+
+// Downloads. The page asks for a few at a time, so any number of conversations can be downloaded.
+// Each request is written to the audit log. Assignment PDFs are not offered (there is no virus scan).
+const KINDS = {
+  conversations: { prefix: "S", what: "conversations CSV" },
+  turns: { prefix: "S", what: "turns CSV" },
+  files: { prefix: "S", what: "conversation files" },
+  participants: { prefix: "P", what: "participants CSV" },
+} as const;
+
+const label = (kind: keyof typeof KINDS, id: number) => (KINDS[kind].prefix === "S" ? sidOf(id) : `P${id}`);
+
+researcherRoute("research-export", "research/export", ["POST"], async (request, session) => {
+  const body = await readJson(request);
+  const kind = typeof body?.kind === "string" && body.kind in KINDS ? (body.kind as keyof typeof KINDS) : null;
+  const ids = kind ? parseIds(body?.ids, KINDS[kind].prefix) : null;
+  if (!kind || !ids?.length) return fail(400, "badRequest");
+  const header = body?.header !== false;
+  await audit(session.email, `${KINDS[kind].what} downloaded`, `${ids.length} item(s), ${label(kind, Math.min(...ids))} to ${label(kind, Math.max(...ids))}`);
+  if (kind === "files") return { jsonBody: { files: (await readConversations(ids)).map(({ file, text }) => ({ name: file, text })) } };
+  const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv }[kind];
+  return { jsonBody: { csv: await build(ids, header) } };
 });

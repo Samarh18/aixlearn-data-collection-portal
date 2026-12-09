@@ -8,7 +8,7 @@ function partnerCell(s){
 }
 function subView(){
  const p=preview&&submissions.find(s=>s.sid===preview);
- return `<div class="stack"><div class="sectionhead"><p class="muted">${submissions.length} files. Each file is stored under a unique name we assign. Click a row to preview the transcript.</p><button class="btn ghost small" data-csv="submissions">${DL_ICON}<span>Download CSV</span></button></div>
+ return `<div class="stack"><div class="sectionhead"><p class="muted">${submissions.length} files. Each file is stored under a unique name we assign. Click a row to preview the transcript.</p></div>
  ${p?`<div class="panel stack"><div class="sectionhead"><h3>${esc(p.file)}</h3><button class="linkbtn" id="pv-close">Close</button></div>
   <p class="muted">${esc(p.course)} ${esc(courseName(p.course))}${p.courseText?": "+esc(p.courseText):""} · ${esc(p.tool)} · ${esc(p.purpose)}${p.purpose==="Exam prep"?" · "+p.moed:""}${p.reason?" · "+esc(p.reason):""} · ${p.ok?p.turns+" messages":"Failed: "+esc(p.error)}${p.pdf?" · "+esc(p.pdf.name):""}</p><div class="transcript">${p.text.split(/\r?\n/).filter(l=>l.trim()).map(l=>{const m=l.match(/^([^:]{1,24}):(.*)$/);return m?`<div class="${/^user$/i.test(m[1].trim())?"":"ai"}"><span class="who">${esc(m[1])}:</span>${esc(m[2])}</div>`:`<div>${esc(l)}</div>`}).join("")}</div></div>`:""}
  <div class="tablewrap"><table><thead><tr><th>File name</th><th>Participant</th><th>Course</th><th>AI tool</th><th>Purpose</th><th>Period</th><th>Uploaded</th><th>Validation</th><th>Assignment PDF</th><th>Joint submission</th></tr></thead><tbody>

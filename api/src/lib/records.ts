@@ -9,7 +9,7 @@ export async function shortCodeMap(): Promise<Map<string, string>> {
 }
 
 // Submissions in the shape the website's pages use.
-export async function loadSubmissions(participantId?: string) {
+export async function loadSubmissions(participantId?: string, ids?: number[]) {
   const { rows } = await db().query(
     `SELECT s.*, p.code, encode(coalesce(a.text_sha256, a.sha256), 'hex') AS pdf_id,
             to_char(s.created_at AT TIME ZONE 'Asia/Jerusalem', 'YYYY-MM-DD') AS day,
@@ -19,9 +19,9 @@ export async function loadSubmissions(participantId?: string) {
                   AND NOT EXISTS (SELECT 1 FROM participants q WHERE q.email = x.email) ORDER BY x.email) AS unregistered
      FROM submissions s JOIN participants p ON p.id = s.participant_id
      LEFT JOIN assignment_files a ON a.submission_id = s.id
-     WHERE $1::bigint IS NULL OR s.participant_id = $1
+     WHERE ($1::bigint IS NULL OR s.participant_id = $1) AND ($2::bigint[] IS NULL OR s.id = ANY($2))
      ORDER BY s.id`,
-    [participantId ?? null],
+    [participantId ?? null, ids ?? null],
   );
   const short = await shortCodeMap();
   return rows.map(r => {

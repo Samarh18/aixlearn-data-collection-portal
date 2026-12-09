@@ -155,6 +155,44 @@ test("researchers see ids, not identities, and reveals are logged", async () => 
   assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','partner identity shown','recontact emails downloaded')"), "3");
 });
 
+test("researchers download CSVs and files for chosen conversations, and each download is logged", async () => {
+  const r = await signIn(R, "researcher");
+  const ids = (await call("GET", "/research/data", { cookie: r })).body.submissions.map(s => s.sid);
+  const ask = (kind, list, header) => call("POST", "/research/export", { cookie: r, body: { kind, ids: list, header } });
+  const before = Number(psql("SELECT count(*) FROM audit_log"));
+
+  assert.equal((await call("POST", "/research/export", { cookie: a, body: { kind: "turns", ids } })).status, 403);
+  assert.equal((await ask("turns", ["S1; DROP"])).status, 400);
+  assert.equal((await ask("nonsense", ids)).status, 400);
+
+  const conv = (await ask("conversations", ids)).body.csv.split("\r\n");
+  assert.match(conv[0], /^participant_id,short_code,submission_id,file_name,round,date,course_number,course_name,/);
+  assert.equal(conv[0].includes("format"), false);
+  assert.equal(conv.length - 2, ids.length, "one row each, then the empty end");
+  assert.match(conv[1], /^P_[0-9a-f]{64},P_[0-9a-f]{8},S\d{4},AIX-S\d{4}-P_[0-9a-f]{8}-/);
+  assert.equal((await ask("conversations", ids, false)).body.csv.split("\r\n").length - 1, ids.length, "no header when joining chunks");
+
+  const turns = (await ask("turns", ids)).body.csv.split("\r\n");
+  assert.match(turns[0], /^turn_id,participant_id,submission_id,file_name,round,purpose,exam_sitting,course_number,course_name,turn_index,category,category_turn_index,word_count,text,code,notes$/);
+  assert.equal(turns.filter(l => /,student,/.test(l)).length > 0 && turns.filter(l => /,model,/.test(l)).length > 0, true);
+  assert.match(turns[1], /,1,student,1,\d+,.*,,$/);
+
+  const files = (await ask("files", ids)).body.files;
+  assert.equal(files.length, ids.length);
+  assert.ok(files.some(f => f.text === chat("two")));
+  assert.match(files[0].name, /^AIX-S\d{4}-P_[0-9a-f]{8}-.*\.txt$/);
+
+  const people = (await call("GET", "/research/data", { cookie: r })).body.participants.map(p => p.pid);
+  const part = (await ask("participants", people)).body.csv;
+  assert.match(part.split("\r\n")[0], /^participant_id,short_code,round,faculty,faculty_other,year,year_other,gpa,previous_participation,consent_grades,recontact,conversations/);
+  for (const text of [conv.join(""), turns.join(""), part]) {
+    assert.equal(text.includes("@"), false, "no email addresses");
+    assert.equal(/Student [AB]/.test(text), false, "no names");
+  }
+  assert.equal(psql("SELECT count(*) FROM audit_log") - before, 5, "one log entry per request");
+  assert.match(psql("SELECT action FROM audit_log ORDER BY id DESC LIMIT 1"), /participants CSV downloaded/);
+});
+
 test("students remove only their own conversations, and the files go too", async () => {
   a = await signIn(A); b = await signIn(B);
   const mine = (await call("GET", "/submissions", { cookie: a })).body.submissions;

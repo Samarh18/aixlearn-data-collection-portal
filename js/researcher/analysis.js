@@ -41,7 +41,6 @@ function anBody(){
  const courseGroups=[...new Set(list.map(s=>s.course))].map(c=>{const x=list.filter(s=>s.course===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).filter(g=>g.people>=AN_MIN_COURSE_PARTICIPANTS).sort((a,b)=>b.n-a.n).slice(0,AN_TOP_COURSES);
  const hidden=new Set(list.map(s=>s.course)).size-courseGroups.length;
  const purposeRows=[["Exam prep · Moed A",s=>s.purpose==="Exam prep"&&s.moed==="Moed A"],["Exam prep · Moed B",s=>s.purpose==="Exam prep"&&s.moed==="Moed B"],["Assignment",s=>s.purpose==="Assignment"]].map(([l,f])=>[l,list.filter(f).length]).filter(r=>r[1]);
- const fmtRows=[["A · turn markers",list.filter(s=>s.format==="A").length],["B · speaker labels",list.filter(s=>s.format==="B").length]].filter(r=>r[1]);
  const labels=k=>anTop(anCount(list.flatMap(s=>s[k]||[])),10);
  const warn=anTop(anCount(list.flatMap(s=>s.warnings||[])),10);
 
@@ -65,7 +64,6 @@ function anBody(){
    ${anPanel("By AI tool","Average turns per conversation, from the student and from the AI.",vzPairs(tools.map(t=>t.slice(0,3)),[["Student",AN_STUDENT],["AI",AN_MODEL]]))}
    ${anPanel("By course",`Conversations per course, the ${AN_TOP_COURSES} largest with at least ${AN_MIN_COURSE_PARTICIPANTS} participants.${hidden>0?` ${hidden} other ${hidden===1?"course is":"courses are"} left out.`:""}`,vzBars(courseGroups.map(g=>[g.c==="other"?"Other":`${g.c} ${courseName(g.c)}`,g.n,`${g.people} participants`])))}
    ${anPanel("Purpose and exam sitting","Conversations in each group.",vzBars(purposeRows))}
-   ${anPanel("File format","How the uploaded files marked who was speaking.",vzBars(fmtRows))}
    ${anPanel("Speaker labels, student","The 10 most used labels for the student's turns.",vzBars(labels("studentLabels")))}
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
@@ -74,9 +72,10 @@ function anBody(){
 }
 
 function analysisView(){
- return `<div class="stack viz"><p class="muted">Choose a group with the filters. Everything below describes only that group.</p>${anFilters()}<div id="an-out" class="stack">${anBody()}</div></div>`;
+ return `<div class="stack viz"><p class="muted">Choose a group with the filters. Everything below describes only that group.</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
 }
 function bindAnalysis(){
- document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody()});
+ document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary()});
  $("#an-clear").onclick=()=>{an={round:"",course:"",tool:"",purpose:"",moed:"",from:"",to:""};render()};
+ bindDownloads();
 }
