@@ -53,6 +53,9 @@ if (fresh) {
   pg("createdb", ["-h", "localhost", "-p", String(PG_PORT), "aixlearn_dev"]);
   const admins = [...readFileSync(join(site, "js/config.js"), "utf8").match(/const ADMINS=(\[.*?\])/)[1].matchAll(/"([^"]+)"/g)];
   for (const file of ["db/schema.sql", "db/seed.sql"]) pg("psql", ["-q", "-v", "ON_ERROR_STOP=1", "-d", database, "-f", join(api, file)]);
+  // The per-conversation questions, so the local site asks what the real one does.
+  execFileSync(process.execPath, [join(api, "scripts/add-conversation-questions.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
+  execFileSync(process.execPath, [join(api, "scripts/add-survey.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
   for (const [, email] of admins) {
     pg("psql", ["-q", "-d", database, "-c", `INSERT INTO researchers (email) VALUES ('${email.toLowerCase().replace(/'/g, "''")}') ON CONFLICT DO NOTHING`]);
   }

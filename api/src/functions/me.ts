@@ -4,6 +4,7 @@ import { fail, readJson, str } from "../lib/http";
 import { Profile, readProfile } from "../lib/profile";
 import { loadQuestions } from "../lib/questions";
 import { decryptId, encryptId, pseudonymCode } from "../lib/secrets";
+import { surveyDone } from "../lib/survey";
 import { clearedCookie, getSession, Session } from "../lib/session";
 import { purgeFiles } from "../lib/storage";
 
@@ -16,7 +17,7 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
   const { rows } = await db().query(
     `SELECT p.id, i.first_name, i.last_name, i.id_number_enc, i.backup_email, f.*,
             (SELECT recontact FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1) AS recontact,
-            t.tickets
+            t.tickets, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey
      FROM participants p
      JOIN identities i ON i.participant_id = p.id
      JOIN profiles f ON f.participant_id = p.id
@@ -31,7 +32,9 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
     year: r.year, yearOther: r.year_other ?? "", faculty: r.faculty, facultyOther: r.faculty_other ?? "",
     gpa: Number(r.gpa), prev: r.previous_participation, recontact: r.recontact, custom: r.custom,
   };
-  return { jsonBody: { email, role, pid: `P${r.id}`, tickets: r.tickets, profile } };
+  const answers = r.survey ?? {};
+  const survey = { answers, done: surveyDone(answers, await loadQuestions()) };
+  return { jsonBody: { email, role, pid: `P${r.id}`, tickets: r.tickets, profile, survey } };
 }
 
 async function register(session: Session, body: Record<string, unknown>): Promise<HttpResponseInit> {

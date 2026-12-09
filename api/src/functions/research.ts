@@ -1,27 +1,10 @@
-import { app, HttpRequest, HttpResponseInit } from "@azure/functions";
 import { db } from "../db";
 import { conversationsCsv, parseIds, participantsCsv, readConversations, turnsCsv } from "../lib/exports";
 import { fail, readJson } from "../lib/http";
 import { loadSubmissions, shortCodeMap, sidOf } from "../lib/records";
-import { getSession, Session } from "../lib/session";
+import { audit, researcherRoute } from "../lib/researcher";
 import { getFile } from "../lib/storage";
 import { decodeText } from "../lib/transcript";
-
-type Handler = (request: HttpRequest, session: Session) => Promise<HttpResponseInit>;
-
-function researcherRoute(name: string, route: string, methods: ("GET" | "POST")[], handler: Handler) {
-  app.http(name, {
-    route, methods, authLevel: "anonymous",
-    handler: async (request: HttpRequest) => {
-      const session = await getSession(request);
-      if (!session) return fail(401, "signedOut");
-      return session.role === "researcher" ? handler(request, session) : fail(403, "researchersOnly");
-    },
-  });
-}
-
-const audit = (actor: string, action: string, target: string) =>
-  db().query("INSERT INTO audit_log (actor, action, target) VALUES ($1, $2, $3)", [actor, action, target]);
 
 const numberFrom = (value: string, prefix: string) => new RegExp(`^${prefix}(\\d{1,15})$`).exec(value)?.[1] ?? null;
 
@@ -30,7 +13,7 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
   const participants = await db().query(
     `SELECT 'P' || p.id AS pid, p.code, f.faculty, coalesce(f.faculty_other, '') AS "facultyOther", f.year,
             coalesce(f.year_other, '') AS "yearOther", f.gpa::float AS gpa, f.previous_participation AS prev, f.custom,
-            p.joined_round AS joined,
+            p.joined_round AS joined, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             c.grades AS "consentGrades", c.recontact, false AS withdrawn
      FROM participants p
      JOIN profiles f ON f.participant_id = p.id

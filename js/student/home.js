@@ -180,6 +180,7 @@ async function submitLive(d){
  const form=new FormData();form.append("details",JSON.stringify(d));form.append("file",pendingFile.blob,pendingFile.name);
  const pdf=d.purpose==="Assignment"?pendingPdf:null;if(pdf)form.append("pdf",pdf.blob,pdf.name);
  const r=await api("POST","/submissions",form);
+ if(r.error==="errSurvey"){S.me.survey={answers:S.me.survey?.answers||{},done:false};S.step="survey";render();window.scrollTo({top:0});return}
  if(r.status===401||r.status===403)return signedOut();
  const here=!!$("#up-submit");
  if(!r.ok){if(!here)return;

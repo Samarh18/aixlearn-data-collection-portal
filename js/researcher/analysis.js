@@ -29,6 +29,31 @@ const anCount=items=>{const m=new Map();items.forEach(x=>m.set(x,(m.get(x)||0)+1
 const anPanel=(title,sub,body)=>`<div class="panel stack"><div><h3>${title}</h3>${sub?`<p class="muted vsub">${sub}</p>`:""}</div>${body}</div>`;
 const anSummary=a=>a.length?`n = ${vzNum(a.length)} · mean ${vzNum(vzAvg(a))} · median ${vzNum(vzMed(a))}`:"";
 
+// One panel per question asked with every conversation: how many chose each answer in this group.
+// When the answers are the numbers 1 to 5 (a scale), the average is shown too.
+function anQuestions(list){
+ const panels=questions.filter(x=>!x.core&&x.scope==="Each upload"&&x.type==="choice").map(x=>{
+  const given=list.map(s=>(s.custom||{})[x.id]).filter(v=>v!==undefined&&v!=="");
+  if(!given.length)return "";
+  const scale=x.opts.every(o=>/^\d+$/.test(o.v)),counts=anCount(given);
+  const rows=x.opts.map(o=>[(scale?o.v+" · ":"")+o.en,counts.get(o.v)||0,Math.round((counts.get(o.v)||0)/given.length*100)+"%"]);
+  const mean=scale?given.reduce((a,v)=>a+Number(v),0)/given.length:null;
+  return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(given.length)}${mean===null?"":` · average ${vzNum(mean)} (1 = lowest, ${x.opts.length} = highest)`}`,vzBars(rows));
+ }).join("");
+ return panels?`<h3>Questions asked with each conversation</h3><div class="vgrid">${panels}</div>`:"";
+}
+// The general questionnaire, for the participants who have a conversation in this group (each counted once).
+function anSurvey(list){
+ const people=[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(p=>p&&p.survey);
+ const panels=questions.filter(x=>x.scope==="Survey"&&(x.type==="choice"||x.type==="multi")).map(x=>{
+  const given=people.map(p=>p.survey[x.id]).filter(v=>v!==undefined&&v!==""&&!(Array.isArray(v)&&!v.length));
+  if(!given.length)return "";
+  const counts=anCount(given.flat()),n=given.length;
+  const rows=x.opts.map(o=>[o.en,counts.get(o.v)||0,Math.round((counts.get(o.v)||0)/n*100)+"%"]);
+  return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(n)} participant${n===1?"":"s"}${x.type==="multi"?" · several answers allowed, so the percentages add up to more than 100":""}`,vzBars(rows));
+ }).join("");
+ return panels?`<h3>General questionnaire</h3><div class="vgrid">${panels}</div>`:"";
+}
 function anBody(){
  const list=anPick();
  if(!list.length)return `<div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div>`;
@@ -68,6 +93,8 @@ function anBody(){
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
   </div>
+  ${anQuestions(list)}
+  ${anSurvey(list)}
  </div>`;
 }
 

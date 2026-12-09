@@ -3,7 +3,7 @@
 const TABS=[["overview","Overview"],["participants","Participants"],["submissions","Submissions"],["analysis","Analysis"],["history","Student history"],["courses","Courses & rounds"],["questions","Questions"],["checks","File checks"],["lottery","Lottery & recontact"]];
 function renderResearch(){
  return `<h1 class="dash-title">Researcher dashboard</h1>
-  ${LIVE?`<div class="proto"><span class="lbl">${LOCAL_SITE?"Local test":"Test version"}</span><p>Not saved yet: changes in Courses &amp; rounds and Questions, and lottery draws. They reset on reload.</p></div>`:""}
+  ${LIVE?`<div class="proto"><span class="lbl">${LOCAL_SITE?"Local test":"Test version"}</span><p>Not saved yet: changes in Courses &amp; rounds, and lottery draws. They reset on reload.</p></div>`:""}
   <div class="dash"><div class="tabs" role="tablist" aria-orientation="vertical">${TABS.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join("")}</div>
   <div class="dash-body">${({overview:ovView,participants:partView,submissions:subView,analysis:analysisView,history:historyView,courses:courseView,questions:qView,checks:checksView,lottery:lotView})[tab]()}</div></div>`;
 }

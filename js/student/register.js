@@ -5,7 +5,7 @@ function registerView(){
  const v=k=>esc(P[k]??"");
  return `<div class="stack reg">
   ${ed?`<div class="sectionhead"><h2>${t("myProfile")}</h2><button class="btn ghost small" id="pf-cancel">${t("cancel")}</button></div>`
-  :`<div class="steps"><span class="done">${t("stepSigned")}</span><span class="on">${t("stepRegister")}</span><span>${t("stepUpload")}</span></div>`}
+  :`<div class="steps"><span class="done">${t("stepSigned")}</span><span class="on">${t("stepRegister")}</span>${surveyAsked().length?`<span>${t("stepSurvey")}</span>`:""}<span>${t("stepUpload")}</span></div>`}
   <div class="panel stack">
    <h2>${t("aboutYou")}</h2>
    <p class="muted">${t("aboutIntro")}</p>

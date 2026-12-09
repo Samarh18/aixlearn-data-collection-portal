@@ -260,3 +260,143 @@ test("withdrawing deletes everything about the student", async () => {
   assert.equal((await storedFiles()).length, 3);
   assert.equal(psql("SELECT count(*) FROM blob_deletions"), "0");
 });
+
+test("researchers manage the questions, and the per-conversation questions are required", async () => {
+  const r = await signIn(R, "researcher");
+  const ask = (path, body, cookie = r) => call("POST", `/research/questions${path}`, { cookie, body });
+  const all = async () => (await call("GET", "/research/questions", { cookie: r })).body.questions;
+  const shown = async () => (await call("GET", "/catalog")).body.questions.map(q => q.id);
+  const text = { he: "שאלה", ar: "سؤال", en: "Made up question" };
+  const opt = n => ({ he: `ה${n}`, ar: `ع${n}`, en: `Choice ${n}` });
+
+  assert.equal((await call("GET", "/research/questions", { cookie: b })).status, 403);
+  assert.equal((await ask("", { scope: "Profile", type: "text", required: false, text }, b)).status, 403);
+  for (const bad of [
+    { scope: "Nowhere", type: "text", required: true, text },
+    { scope: "Profile", type: "text", required: true, text: { ...text, ar: " " } },
+    { scope: "Profile", type: "choice", required: true, text, options: [opt(1)] },
+    { scope: "Profile", type: "course", required: true, text },
+    { scope: "Profile", type: "text", text },
+  ]) assert.equal((await ask("", bad)).status, 400, JSON.stringify(bad));
+
+  const made = (await ask("", { scope: "Each upload", type: "choice", required: true, text, options: [opt(1), opt(2)], other: true })).body.question;
+  assert.equal(made.id, "cq_made_up_question");
+  assert.deepEqual(made.opts.map(o => o.v), ["Choice 1", "Choice 2", "Other"]);
+  assert.ok(made.opts[2].locked);
+  assert.equal((await ask("", { scope: "Each upload", type: "text", required: false, text })).body.question.id, "cq_made_up_question_2");
+  assert.ok((await shown()).includes(made.id));
+
+  // Existing options keep their value when reworded; new ones are added; locked ones can't go.
+  const edited = (await ask(`/${made.id}`, {
+    text: { ...text, en: "Reworded" }, required: false, retired: false,
+    options: [{ ...made.opts[0], en: "First, reworded" }, opt(3), made.opts[2]] })).body.question;
+  assert.deepEqual(edited.opts.map(o => o.v), ["Choice 1", "Choice 3", "Other"]);
+  assert.equal(edited.text.en, "Reworded");
+  assert.equal(edited.required, false);
+  assert.equal((await ask(`/${made.id}`, { text, required: true, retired: false, options: [opt(3), opt(4)] })).status, 400, "locked option removed");
+  assert.equal((await ask(`/${made.id}`, { text, required: true, retired: false, options: [{ ...opt(5), v: "invented" }, opt(6)] })).status, 400);
+  assert.equal((await ask("/nonexistent", { text })).status, 404);
+
+  // Core questions: wording can change, but they can't be retired or made optional.
+  const tool = (await all()).find(q => q.id === "q_tool");
+  const core = (await ask("/q_tool", { text: tool.text, options: tool.opts, required: false, retired: true })).body.question;
+  assert.equal(core.retired, false);
+  assert.equal(core.required, true);
+
+  // Retiring hides a question from students; restoring brings it back.
+  await ask(`/${made.id}`, { text, required: false, retired: true, options: edited.opts });
+  assert.equal((await shown()).includes(made.id), false);
+  await ask(`/${made.id}`, { text, required: false, retired: false, options: edited.opts });
+  assert.ok((await shown()).includes(made.id));
+
+  // Order among the questions the researchers added.
+  const order = async () => (await all()).filter(q => !q.core && q.scope === "Each upload").map(q => q.id);
+  assert.deepEqual(await order(), [made.id, `${made.id}_2`]);
+  assert.equal((await ask(`/${made.id}`, { move: "up" })).status, 400, "already first");
+  await ask(`/${made.id}`, { move: "down" });
+  assert.deepEqual(await order(), [`${made.id}_2`, made.id]);
+  assert.match(psql("SELECT string_agg(action || ':' || target, ', ' ORDER BY id) FROM audit_log WHERE action LIKE 'question %'"), /question added:cq_made_up_question.*question moved:cq_made_up_question down/);
+
+  // The real per-conversation questions: all required, answers must be one of the options.
+  psql("DELETE FROM questions WHERE NOT core");
+  execFileSync(process.execPath, ["scripts/add-conversation-questions.mjs"], { env: process.env });
+  assert.equal(psql("SELECT count(*) FROM questions WHERE NOT core AND required AND scope = 'Each upload'"), "7");
+  const answers = { q_goal_help: "4", q_can_explain: "3", q_own_effort: "5", q_could_do_alone: "2", q_who_directed: "3", q_trust_unchecked: "1", q_next_approach: "Together with AI" };
+  const missing = await upload(b, { ...exam, custom: {} }, chat("alpha"));
+  assert.equal(missing.status, 400, "answers are required");
+  assert.deepEqual(missing.body.fields.sort(), Object.keys(answers).sort());
+  assert.deepEqual((await upload(b, { ...exam, custom: { ...answers, q_goal_help: "9" } }, chat("alpha"))).body.fields, ["q_goal_help"], "not one of the options");
+  assert.deepEqual((await upload(b, { ...exam, custom: { ...answers, q_next_approach: "Other" } }, chat("alpha"))).body.fields, ["q_next_approach_other"], "Other needs its text");
+  const saved = await upload(b, { ...exam, custom: answers }, chat("alpha"));
+  assert.equal(saved.status, 201);
+  assert.equal(JSON.parse(psql(`SELECT custom FROM submissions WHERE id = ${Number(saved.body.sid.slice(1))}`)).q_own_effort, "5");
+
+  // They come out in the conversations CSV, in the order they were added.
+  const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "conversations", ids: [saved.body.sid] } })).body.csv.split("\r\n");
+  assert.match(csv[0], /,warnings,q_goal_help,q_can_explain,q_own_effort,q_could_do_alone,q_who_directed,q_trust_unchecked,q_next_approach,q_next_approach_other$/);
+  assert.match(csv[1], /,4,3,5,2,3,1,Together with AI,$/);
+  psql("DELETE FROM questions WHERE NOT core");
+});
+
+test("the general questionnaire: required before uploading, editable afterwards, in the researchers' files", async () => {
+  const r = await signIn(R, "researcher");
+  execFileSync(process.execPath, ["scripts/add-survey.mjs"], { env: process.env });
+  assert.equal(psql("SELECT count(*) FROM questions WHERE scope = 'Survey' AND type <> 'note' AND required"), "11");
+  const survey = (cookie = b) => call("GET", "/me/survey", { cookie });
+  const put = (answers, cookie = b) => call("PUT", "/me/survey", { cookie, body: { answers } });
+  const answers = {
+    sv_age: "25-34", sv_gender: "Female", sv_ai_frequency: "Rarely", sv_ai_uses: ["Studying for exams", "Other"], sv_ai_uses_other: "Debugging",
+    sv_ai_tools: ["ChatGPT", "Claude"], sv_k_programming: "No", sv_k_prompt_wording: "False",
+    sv_k_ai_technologies: ["Social networks", "Streaming services"], sv_k_wrong_info: "True", sv_k_how_it_answers: "True", sv_k_varied_answers: "True" };
+
+  assert.equal((await survey()).body.done, false);
+  assert.equal((await call("GET", "/me", { cookie: b })).body.survey.done, false);
+  const blocked = await upload(b, exam, chat("survey one"));
+  assert.equal(blocked.status, 403);
+  assert.equal(blocked.body.error, "errSurvey");
+  assert.equal((await call("GET", "/me/survey", {})).status, 401);
+  assert.equal((await call("GET", "/me/survey", { cookie: r })).status, 403, "researchers have no questionnaire");
+
+  const { sv_age, ...withoutAge } = answers;
+  assert.deepEqual((await put(withoutAge)).body.fields, ["sv_age"], "required");
+  assert.deepEqual((await put({ ...answers, sv_k_wrong_info: "Maybe" })).body.fields, ["sv_k_wrong_info"], "not an option");
+  assert.deepEqual((await put({ ...answers, sv_ai_tools: ["None", "Claude"] })).body.fields, ["sv_ai_tools"], "'I don't use AI' can't go with a tool");
+  assert.deepEqual((await put({ ...answers, sv_ai_tools: ["Claude", "Claude"] })).body.fields, ["sv_ai_tools"], "no repeats");
+  assert.deepEqual((await put({ ...answers, sv_ai_uses_other: "" })).body.fields, ["sv_ai_uses_other"], "Other needs its text");
+  assert.deepEqual((await put({ ...answers, sv_ai_tools: [] })).body.fields, ["sv_ai_tools"], "several-answer questions need one");
+  assert.equal((await put(answers, a)).status, 401, "withdrawn student");
+
+  const saved = await put(answers);
+  assert.equal(saved.status, 200);
+  assert.equal(saved.body.done, true);
+  assert.deepEqual((await survey()).body.answers.sv_ai_tools, ["ChatGPT", "Claude"]);
+  assert.equal((await call("GET", "/me", { cookie: b })).body.survey.done, true);
+  assert.equal((await upload(b, exam, chat("survey one"))).status, 201, "uploads open once it's done");
+
+  // Editing later replaces the answers.
+  assert.equal((await put({ ...answers, sv_ai_frequency: "Every day", sv_ai_tools: ["None"] })).status, 200);
+  assert.equal((await survey()).body.answers.sv_ai_frequency, "Every day");
+
+  // The researchers see it, as a column per question and no identities.
+  const data = (await call("GET", "/research/data", { cookie: r })).body;
+  assert.equal(data.participants.find(p => p.survey).survey.sv_ai_frequency, "Every day");
+  const pid = data.participants.find(p => p.survey).pid;
+  const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "participants", ids: [pid] } })).body.csv.split("\r\n");
+  assert.match(csv[0], /,conversations,sv_age,sv_gender,sv_ai_frequency,sv_ai_uses,sv_ai_uses_other,sv_ai_tools,sv_ai_tools_other,sv_k_programming,sv_k_prompt_wording,sv_k_ai_technologies,sv_k_wrong_info,sv_k_how_it_answers,sv_k_varied_answers$/);
+  assert.match(csv[1], /,25-34,Female,Every day,Studying for exams;Other,Debugging,None,,No,False,Social networks;Streaming services,True,True,True$/);
+  assert.equal(csv.join("").includes("@"), false);
+
+  // Researchers add a required question: students are asked again. Retiring it lifts that.
+  const ask = (path, body) => call("POST", `/research/questions${path}`, { cookie: r, body });
+  const text = { he: "שאלה", ar: "سؤال", en: "Added later" };
+  const opt = n => ({ he: `ה${n}`, ar: `ع${n}`, en: `Choice ${n}` });
+  assert.equal((await ask("", { scope: "Profile", type: "multi", required: true, text, options: [opt(1), opt(2)] })).status, 400, "several answers only in the questionnaire");
+  assert.equal((await ask("", { scope: "Each upload", type: "note", required: false, text })).status, 400, "text blocks only in the questionnaire");
+  const added = (await ask("", { scope: "Survey", type: "multi", required: true, text, options: [opt(1), opt(2)] })).body.question;
+  assert.equal((await ask("", { scope: "Survey", type: "note", required: true, text: { he: "הערה", ar: "ملاحظة", en: "A note" } })).body.question.required, false, "notes are never required");
+  assert.equal((await survey()).body.done, false);
+  assert.equal((await upload(b, exam, chat("survey two"))).status, 403);
+  await ask(`/${added.id}`, { text, required: true, retired: true, options: added.opts });
+  assert.equal((await survey()).body.done, true);
+  psql("DELETE FROM questions WHERE scope = 'Survey'");
+});

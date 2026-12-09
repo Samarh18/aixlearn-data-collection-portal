@@ -73,3 +73,34 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 /* registration/profile: centred, so it sits in the same place in right-to-left and left-to-right */
 .reg{width:100%;max-width:720px;margin-inline:auto}
 .reqnote{text-align:center}
+
+/* Scale questions: a row of dots joined by a track that fills up to the answer. */
+.scalef{display:flex;flex-direction:column;gap:10px}
+.scale{position:relative;padding:4px 4px 0;touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.scale .strack{position:absolute;inset-inline:22px;top:20px;height:6px;border-radius:99px;background:var(--line)}
+.scale .sfill{position:absolute;inset-block:0;inset-inline-start:0;width:var(--p,0%);border-radius:inherit;background:var(--accent)}
+.scale .stops{position:relative;display:flex;justify-content:space-between}
+.scale .stop{position:relative;display:block;cursor:pointer}
+.scale .stop input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.scale .dot{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;background:var(--surface);border:2px solid var(--line);font-size:14px;font-weight:600;color:var(--muted)}
+.scale .stop:hover .dot{border-color:var(--accent);color:var(--fg)}
+.scale .stop input:checked+.dot{background:var(--accent);border-color:var(--accent);color:var(--surface);transform:scale(1.15)}
+.scale .stop input:focus-visible+.dot{box-shadow:0 0 0 3px var(--accent-soft),0 0 0 5px var(--accent)}
+.scale .ends{display:flex;justify-content:space-between;gap:16px;margin-top:8px;font-size:12px;color:var(--muted)}
+.scale .ends span{max-width:46%}
+.scale .ends span:last-child{text-align:end}
+.scale .spick{min-height:24px;margin-top:6px;text-align:center;font-size:14px;color:var(--muted)}
+.scale.answered .spick{font-weight:600;color:var(--accent-strong)}
+.scale.invalid .dot{border-color:var(--bad)}
+.scale.invalid .spick{color:var(--bad)}
+@media (prefers-reduced-motion:no-preference){.scale .sfill{transition:width .25s ease}.scale .dot{transition:transform .15s,background .15s,border-color .15s}.scale.shake{animation:shake .4s ease}}
+.scalef:has(.invalid) .lt{color:var(--bad)}
+
+/* General questionnaire */
+.svq{display:flex;flex-direction:column;gap:8px}
+.svopts{display:grid;gap:8px}
+.svopts.short{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}
+.svopts .other-input{margin-top:2px}
+.svopts.invalid{outline:2px solid var(--bad);outline-offset:3px;border-radius:8px;box-shadow:none!important}
+.svq:has(.invalid) .lt{color:var(--bad)}
+.svnote{margin:4px 0;padding:12px 14px;border-inline-start:3px solid var(--accent);background:var(--accent-soft);border-radius:8px;font-size:14px}

@@ -1,9 +1,9 @@
 // Entry point: render() and language switching. Loaded last.
 
 function setView(v){view=v;render();window.scrollTo({top:0})}
-function snapshotForm(){const m={};document.querySelectorAll("#app input[id],#app select[id]").forEach(el=>{if(el.type==="file"||el.id.startsWith("up-"))return;m[el.id]=el.type==="checkbox"?el.checked:el.value});return m}
-function restoreForm(m){for(const[id,v] of Object.entries(m)){const el=document.getElementById(id);if(!el)continue;if(el.type==="checkbox")el.checked=v;else el.value=v}
- syncCond();syncSelects()}
+function snapshotForm(){const m={};document.querySelectorAll("#app input[id],#app select[id]").forEach(el=>{if(el.type==="file"||el.id.startsWith("up-"))return;m[el.id]=el.type==="checkbox"||el.type==="radio"?el.checked:el.value});return m}
+function restoreForm(m){for(const[id,v] of Object.entries(m)){const el=document.getElementById(id);if(!el)continue;if(el.type==="checkbox"||el.type==="radio")el.checked=v;else el.value=v}
+ syncCond();syncSelects();syncScales();syncSurvey()}
 // Upload answers are read raw (hidden ones too) so render() can rebuild them in the new language.
 function readUploadDraft(){const val=id=>$("#"+id).value;
  return{course:$("#up-course").dataset.value,courseOther:val("up-course-other"),tool:val("up-tool"),toolOther:val("up-tool-other"),purpose:val("up-purpose"),purposeOther:val("up-purpose-other"),moed:val("up-moed"),reason:val("up-reason"),reasonOther:val("up-reason-other"),partner:val("up-partner"),partnerEmails:partnerValues()}}
@@ -28,6 +28,7 @@ function render(){
  const sub=$("#subnav");sub.hidden=view!=="student"||S.step==="signin"||S.step==="landing";
  sub.querySelector(".subnav-in").innerHTML=sub.hidden?"":`<span class="signed">${S.me?esc(t("signedInAs",{e:"\u2068"+S.me.email+"\u2069"})):""}</span>
   <div class="navbtns">${S.me?`<button data-nav="home" ${S.step==="home"?'aria-current="page"':""}>${UP_ICON}<span>${esc(t("uploadTitle"))}</span></button>
+   ${surveyQs().length?`<button data-nav="survey" ${S.step==="survey"?'aria-current="page"':""}>${LIST_ICON}<span>${esc(t("navSurvey"))}</span></button>`:""}
    <button data-nav="profile" ${S.step==="profile"?'aria-current="page"':""}>${USER_ICON}<span>${esc(t("editProfile"))}</span></button>`:""}
    <button id="st-out">${OUT_ICON}<span>${esc(t("backToSignin"))}</span></button></div>`;
  if($("#st-out"))$("#st-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[]}S=fresh();S.step="signin";pendingFile=null;pendingPdf=null;render();window.scrollTo({top:0})};

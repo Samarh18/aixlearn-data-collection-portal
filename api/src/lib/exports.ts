@@ -14,8 +14,17 @@ export const csvText = (rows: Cell[][]): string =>
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(",")).join("\r\n") + (rows.length ? "\r\n" : "");
 
-const customQuestions = async (scope: "Profile" | "Each upload") =>
-  (await db().query("SELECT id FROM questions WHERE NOT core AND scope = $1 ORDER BY position, id", [scope])).rows.map(r => r.id as string);
+// The researchers' own questions as columns: one per question, plus one for the typed text of "Other" where it exists.
+type Column = { id: string; other: boolean };
+const customQuestions = async (scope: "Profile" | "Each upload" | "Survey"): Promise<Column[]> =>
+  (await db().query("SELECT id, options FROM questions WHERE NOT core AND scope = $1 AND type <> 'note' ORDER BY position, id", [scope]))
+    .rows.map(r => ({ id: r.id as string, other: (r.options as { v: string }[]).some(o => o.v === "Other") }));
+const headers = (columns: Column[]) => columns.flatMap(c => (c.other ? [c.id, `${c.id}_other`] : [c.id]));
+const cells = (answers: Record<string, unknown> | null | undefined, columns: Column[]): Cell[] =>
+  columns.flatMap(c => {
+    const a = (answers ?? {})[c.id];
+    return [Array.isArray(a) ? a.join(";") : (a as Cell), ...(c.other ? [(answers ?? {})[`${c.id}_other`] as Cell] : [])];
+  });
 
 const names = async () => ({
   courses: new Map((await db().query("SELECT num, name_en FROM courses")).rows.map(r => [r.num, r.name_en])),
@@ -35,7 +44,7 @@ export async function conversationsCsv(ids: number[], header: boolean): Promise<
     "participant_id", "short_code", "submission_id", "file_name", "round", "date", "course_number", "course_name", "course_other",
     "ai_tool", "ai_tool_other", "purpose", "exam_sitting", "exam_sitting_reason", "exam_sitting_reason_other",
     "submitted_with_partner", "partner_participant_ids", "partners_not_registered", "has_assignment_pdf",
-    "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", ...custom,
+    "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", ...headers(custom),
   ]] : [];
   for (const s of list) {
     rows.push([
@@ -43,7 +52,7 @@ export async function conversationsCsv(ids: number[], header: boolean): Promise<
       s.tool, s.toolOther, s.purpose, s.purpose === "Exam prep" ? s.moed : "", s.reason, s.reasonOther,
       s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
       s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "),
-      ...custom.map(q => (s.custom ?? {})[q]),
+      ...cells(s.custom, custom),
     ]);
   }
   return csvText(rows);
@@ -83,10 +92,11 @@ export async function turnsCsv(ids: number[], header: boolean): Promise<string> 
 }
 
 export async function participantsCsv(ids: number[], header: boolean): Promise<string> {
-  const custom = await customQuestions("Profile");
+  const [custom, survey] = [await customQuestions("Profile"), await customQuestions("Survey")];
   const { rows: list } = await db().query(
     `SELECT p.id, p.code, p.joined_round AS round, f.faculty, f.faculty_other, f.year, f.year_other, f.gpa::float AS gpa,
             f.previous_participation AS prev, f.custom, c.grades, c.recontact,
+            (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id)::int AS conversations
      FROM participants p JOIN profiles f ON f.participant_id = p.id
      JOIN LATERAL (SELECT grades, recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) c ON true
@@ -95,11 +105,11 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
   const codes = await shortCodeMap();
   const rows: Cell[][] = header ? [[
     "participant_id", "short_code", "round", "faculty", "faculty_other", "year", "year_other", "gpa", "previous_participation",
-    "consent_grades", "recontact", "conversations", ...custom,
+    "consent_grades", "recontact", "conversations", ...headers(custom), ...headers(survey),
   ]] : [];
   for (const p of list) {
     rows.push([p.code, codes.get(p.code) ?? p.code, n.rounds.get(p.round) ?? p.round, p.faculty, p.faculty_other, p.year, p.year_other,
-      p.gpa, p.prev, p.grades, p.recontact, p.conversations, ...custom.map(q => (p.custom ?? {})[q])]);
+      p.gpa, p.prev, p.grades, p.recontact, p.conversations, ...cells(p.custom, custom), ...cells(p.survey, survey)]);
   }
   return csvText(rows);
 }

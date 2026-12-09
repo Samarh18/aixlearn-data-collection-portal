@@ -11,6 +11,7 @@ import { waitFor } from "../lib/ratelimit";
 import { loadSubmissions, sidOf } from "../lib/records";
 import { getSession, Session } from "../lib/session";
 import { purgeFiles, putFile } from "../lib/storage";
+import { surveyDone } from "../lib/survey";
 
 type Student = Session & { id: string };
 type Form = Awaited<ReturnType<HttpRequest["formData"]>>;
@@ -89,7 +90,11 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
     return fail(400, "badRequest");
   }
   const courses = (await db().query("SELECT num FROM courses WHERE target")).rows.map(r => r.num);
-  const { details: d, bad } = readDetails(answers ?? {}, await loadQuestions(), courses, who.email);
+  const questions = await loadQuestions();
+  // Everyone completes the general questionnaire before uploading.
+  const survey = (await db().query("SELECT answers FROM surveys WHERE participant_id = $1", [who.id])).rows[0]?.answers ?? {};
+  if (!surveyDone(survey, questions)) return fail(403, "errSurvey");
+  const { details: d, bad } = readDetails(answers ?? {}, questions, courses, who.email);
   if (bad.length) return fail(400, "invalid", { fields: bad });
 
   const file = await readFile(form, "file");

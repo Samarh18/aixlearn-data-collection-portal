@@ -9,6 +9,18 @@ const HI_MAX=50;
 const hiSubs=pid=>submissions.filter(s=>s.pid===pid&&s.ok);
 const hiShare=a=>{const w=vzSum(a.map(s=>s.studentWords+s.modelWords));return w?Math.round(vzSum(a.map(s=>s.studentWords))/w*100):null};
 
+// What a student answered in the general questionnaire, in the researchers' language.
+function hiAnswer(x,a){
+ const v=a[x.id];if(v===undefined||v==="")return "—";
+ const name=val=>val===OTHER&&a[x.id+"_other"]?`Other: ${a[x.id+"_other"]}`:(x.opts.find(o=>o.v===val)?.en??val);
+ return Array.isArray(v)?v.map(name).join(", "):x.type==="choice"?name(v):String(v);
+}
+function hiSurvey(p){
+ const qs=questions.filter(x=>x.scope==="Survey"&&x.type!=="note"&&(!x.retired||(p.survey||{})[x.id]!==undefined));
+ if(!qs.length)return "";
+ return `<div class="panel stack"><h3>General questionnaire</h3>${p.survey?`<div class="tablewrap"><table><thead><tr><th>Question</th><th>Answer</th></tr></thead><tbody>
+  ${qs.map(x=>`<tr><td>${esc(x.text.en)}</td><td>${esc(hiAnswer(x,p.survey))}</td></tr>`).join("")}</tbody></table></div>`:`<p class="muted">Not completed yet.</p>`}</div>`;
+}
 function hiProfile(chosen){
  if(!chosen)return `<p class="muted">Choose a student above. The list narrows as you type.</p>`;
  const subs=hiSubs(chosen.pid),all=participants.map(x=>hiSubs(x.pid)).filter(a=>a.length);
@@ -20,6 +32,7 @@ function hiProfile(chosen){
   <div class="panel stack"><div><h3 class="mono" title="${esc(chosen.code||"")}">${esc(chosen.short||chosen.pid)}</h3>
    <p class="muted vsub mono" style="overflow-wrap:anywhere">${esc(chosen.code||chosen.pid)}</p></div>
    <p class="muted">${esc(chosen.faculty)}${chosen.facultyOther?": "+esc(chosen.facultyOther):""} · ${esc(chosen.year)}${chosen.yearOther?": "+esc(chosen.yearOther):""} · GPA ${esc(chosen.gpa)} · Took part in research before: ${esc(chosen.prev||"—")} · Joined ${esc(r?anRoundName(r):chosen.joined||"—")} · Grades consent: ${chosen.consentGrades?"yes":"no"} · Recontact: ${chosen.recontact?"yes":"no"}</p></div>
+  ${hiSurvey(chosen)}
   ${subs.length?`<div class="stats">
    ${tile("Conversations",subs.length,`Median participant: ${med(a=>a.length)}`)}
    ${tile("Student turns",vzNum(vzSum(subs.map(s=>s.studentTurns))),`Median participant: ${med(a=>vzSum(a.map(s=>s.studentTurns)))}`)}

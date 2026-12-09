@@ -19,8 +19,8 @@ CREATE TABLE courses (
 
 CREATE TABLE questions (
   id       text PRIMARY KEY,
-  scope    text NOT NULL CHECK (scope IN ('Profile','Each upload')),
-  type     text NOT NULL CHECK (type IN ('choice','text','number','course')),
+  scope    text NOT NULL CHECK (scope IN ('Profile','Each upload','Survey')),
+  type     text NOT NULL CHECK (type IN ('choice','multi','text','number','course','note')),
   text     jsonb NOT NULL,
   options  jsonb NOT NULL DEFAULT '[]',
   core     boolean NOT NULL DEFAULT false,
@@ -212,4 +212,12 @@ CREATE TABLE health_checks (
   problems      jsonb NOT NULL DEFAULT '[]',   -- the first 200: [{sid, issue}]
   orphan_files  integer,                       -- files in storage that no record points to (only counted on a full run)
   seconds       numeric(8,1) NOT NULL
+);
+
+-- The general questionnaire's answers, one row per student (the questions live in `questions`, scope 'Survey').
+-- Multiple-choice answers are lists. Deleted with the student.
+CREATE TABLE surveys (
+  participant_id bigint PRIMARY KEY REFERENCES participants ON DELETE CASCADE,
+  answers        jsonb NOT NULL DEFAULT '{}',
+  updated_at     timestamptz NOT NULL DEFAULT now()
 );
