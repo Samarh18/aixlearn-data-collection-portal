@@ -34,6 +34,7 @@ function render(){
  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.lastDetails=null;S.reused=false;S.step=b.dataset.nav;render();window.scrollTo({top:0})});
  const note=$("#reqnote");note.hidden=view!=="student"||S.step==="landing";
  note.firstElementChild.innerHTML=note.hidden?"":esc(t("reqNote")).replace("*",STAR);
+ document.body.classList.toggle("rwide",view!=="student"&&R.in);
  if(view==="student"){$("#app").innerHTML=renderStudent();bindStudent()}
  else if(R.in){$("#app").innerHTML=renderResearch();bindResearch();$("#ra-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[];participants.length=0}R={email:"",codeSent:false,in:false};setView("student")}}
  else{$("#app").innerHTML=rSigninView();bindRSignin()}

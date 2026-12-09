@@ -1,11 +1,31 @@
 // File checks tab: the minimum number of turns, and what is checked right now.
 
+// The daily self-check: every stored file is read again and compared with what was saved at upload.
+let healthRuns=null;
+const hcWhen=iso=>new Date(iso).toLocaleString("en-GB",{day:"numeric",month:"short",year:"numeric",hour:"2-digit",minute:"2-digit"});
+function hcHtml(){
+ if(!LIVE)return `<p class="muted">The self-check runs on the live site only.</p>`;
+ if(!healthRuns)return `<p class="muted">Loading…</p>`;
+ if(!healthRuns.length)return `<p class="muted">It has not run yet. The first run is tonight, or press “Run now”.</p>`;
+ const [last,...older]=healthRuns,partial=last.filesChecked<last.filesTotal;
+ const verdict=last.problemCount?`<span class="chip err">${last.problemCount} problem${last.problemCount===1?"":"s"}</span>`:partial?`<span class="chip">Partial run</span>`:`<span class="chip ok">No problems</span>`;
+ return `<p>${verdict} <span class="muted">Last run ${esc(hcWhen(last.at))} (${last.trigger==="daily"?"nightly":"started by a researcher"}): ${last.filesChecked} of ${last.filesTotal} conversation${last.filesTotal===1?"":"s"} checked${last.orphanFiles===null?"":`, ${last.orphanFiles} unreferenced file${last.orphanFiles===1?"":"s"} in storage`}, ${last.seconds} s.</span></p>
+  ${partial?`<p class="muted">Not everything was checked in the time available. The nightly run checks all files.</p>`:""}
+  ${last.problems.length?`<div class="tablewrap"><table><thead><tr><th>Conversation</th><th>Problem</th></tr></thead><tbody>${last.problems.map(p=>`<tr><td class="mono">${esc(p.sid)}</td><td>${esc(p.issue)}</td></tr>`).join("")}</tbody></table></div>${last.problemCount>last.problems.length?`<p class="muted">Showing the first ${last.problems.length}.</p>`:""}`:""}
+  ${older.length?`<details><summary>Earlier runs</summary><div class="tablewrap"><table><thead><tr><th>When</th><th>Run</th><th class="num">Checked</th><th class="num">Problems</th></tr></thead><tbody>${older.map(r=>`<tr><td>${esc(hcWhen(r.at))}</td><td>${r.trigger==="daily"?"Nightly":"Manual"}</td><td class="num">${r.filesChecked} of ${r.filesTotal}</td><td class="num">${r.problemCount}</td></tr>`).join("")}</tbody></table></div></details>`:""}`;
+}
+async function hcLoad(method="GET"){
+ const r=await api(method,"/research/health",method==="POST"?{}:undefined);
+ if(!r.ok){toast("Couldn't load the self-check.");return false}
+ healthRuns=r.data.runs;const out=$("#hc-out");if(out)out.innerHTML=hcHtml();return true;
+}
 function checksView(){
  const r=Transcript.describeRules(checkLimits);
  const list=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
  const labels=a=>a.map(x=>`<bdi class="chip">${esc(x)}</bdi>`).join(" ");
  const num=(id,label,v)=>`<label class="f"><span class="lt">${label}</span><input type="number" id="${id}" min="0" max="50" step="1" value="${v}"></label>`;
  return `<div class="stack">
+  <div class="panel stack"><div class="sectionhead"><div><h3>Daily self-check</h3><p class="muted">Every night, each stored conversation is read again, run through the file checker and compared with what was saved at upload. Expected result: no problems.</p></div><button class="btn ghost small" id="hc-run">Run now</button></div><div id="hc-out" class="stack">${hcHtml()}</div></div>
   <div class="panel stack"><h3>Minimum messages</h3>
    <p class="muted">A conversation with fewer is not accepted. Changes apply to new uploads only.</p>
    <div class="grid2">${num("ck-student","From the student",checkLimits.minStudent)}${num("ck-model","From the AI model",checkLimits.minModel)}</div>
@@ -19,6 +39,8 @@ function checksView(){
  </div>`;
 }
 function bindChecks(){
+ if(LIVE){hcLoad();$("#hc-run").onclick=()=>busy($("#hc-run"),async()=>{if(await hcLoad("POST"))toast("Self-check finished.")})}
+ else $("#hc-run").hidden=true;
  $("#ck-save").onclick=()=>{const read=id=>{const v=$(id).value.trim();return /^\d+$/.test(v)&&+v<=50?+v:null};
   const s=read("#ck-student"),m=read("#ck-model");
   if(s===null||m===null){flag([s===null?$("#ck-student"):null,m===null?$("#ck-model"):null].filter(Boolean));const e=$("#ck-err");e.textContent="Enter a whole number from 0 to 50.";e.hidden=false;return}

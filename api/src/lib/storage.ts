@@ -22,6 +22,13 @@ export async function getFile(path: string): Promise<Buffer> {
   return (await container()).getBlockBlobClient(path).downloadToBuffer();
 }
 
+// Every stored file's name and last-changed time (for the self-check).
+export async function listFiles(): Promise<{ name: string; modified: Date }[]> {
+  const out: { name: string; modified: Date }[] = [];
+  for await (const blob of (await container()).listBlobsFlat()) out.push({ name: blob.name, modified: blob.properties.lastModified ?? new Date(0) });
+  return out;
+}
+
 // Deletes files whose records are gone. Anything that fails stays listed for the next run.
 export async function purgeFiles(): Promise<number> {
   const { rows } = await db().query("SELECT id, blob_path FROM blob_deletions WHERE not_before <= now() ORDER BY id LIMIT 500");

@@ -193,6 +193,39 @@ test("researchers download CSVs and files for chosen conversations, and each dow
   assert.match(psql("SELECT action FROM audit_log ORDER BY id DESC LIMIT 1"), /participants CSV downloaded/);
 });
 
+test("the self-check finds nothing wrong, and notices damage", async () => {
+  const r = await signIn(R, "researcher");
+  const run = async () => (await call("POST", "/research/health", { cookie: r, body: {} })).body.runs[0];
+  assert.equal((await call("POST", "/research/health", { cookie: a, body: {} })).status, 403);
+  assert.equal((await call("GET", "/research/health", { cookie: a })).status, 403);
+
+  const clean = await run();
+  assert.equal(clean.problemCount, 0, JSON.stringify(clean.problems));
+  assert.equal(clean.filesChecked, clean.filesTotal);
+  assert.ok(clean.filesTotal > 0);
+  assert.equal(clean.orphanFiles, 0);
+  assert.equal(clean.trigger, "manual");
+
+  const id = psql("SELECT id FROM submissions ORDER BY id LIMIT 1");
+  psql(`UPDATE submissions SET student_words = student_words + 1 WHERE id = ${id}`);
+  const counts = await run();
+  assert.equal(counts.problemCount, 1);
+  assert.match(counts.problems[0].issue, /^student words: saved \d+, now \d+$/);
+  psql(`UPDATE submissions SET student_words = student_words - 1 WHERE id = ${id}`);
+
+  const path = psql(`SELECT blob_path FROM submissions WHERE id = ${id}`);
+  psql(`UPDATE submissions SET blob_path = 'conversations/gone.txt' WHERE id = ${id}`);
+  const missing = await run();
+  assert.ok(missing.problems.some(p => /missing or cannot be read/.test(p.issue)));
+  psql(`UPDATE submissions SET blob_path = '${path}' WHERE id = ${id}`);
+
+  assert.equal((await run()).problemCount, 0, "clean again once repaired");
+  const history = (await call("GET", "/research/health", { cookie: r })).body.runs;
+  assert.equal(history.length, 4);
+  assert.equal(history[1].problems, undefined, "only the latest run lists its problems");
+  assert.equal(psql("SELECT count(*) FROM audit_log WHERE action = 'self-check run'"), "4");
+});
+
 test("students remove only their own conversations, and the files go too", async () => {
   a = await signIn(A); b = await signIn(B);
   const mine = (await call("GET", "/submissions", { cookie: a })).body.submissions;

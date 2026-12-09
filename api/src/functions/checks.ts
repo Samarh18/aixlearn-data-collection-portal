@@ -1,6 +1,7 @@
-import { app, HttpRequest, HttpResponseInit } from "@azure/functions";
+import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { db } from "../db";
 import { loadLimits } from "../lib/checks";
+import { runHealthCheck } from "../lib/health";
 import { fail, readJson } from "../lib/http";
 import { getSession } from "../lib/session";
 import { describeRules } from "../lib/transcript";
@@ -31,5 +32,37 @@ app.http("research-checks", {
     }
     const limits = await loadLimits();
     return { jsonBody: { limits, rules: describeRules(limits) } };
+  },
+});
+
+// The self-check: results for the Checks tab, and a button to run it now.
+const RUN_NOW_MS = 25_000; // a manual run has to finish before the website's 45 second limit
+app.http("research-health", {
+  route: "research/health",
+  methods: ["GET", "POST"],
+  authLevel: "anonymous",
+  handler: async (request: HttpRequest): Promise<HttpResponseInit> => {
+    const session = await getSession(request);
+    if (!session) return fail(401, "signedOut");
+    if (session.role !== "researcher") return fail(403, "researchersOnly");
+    if (request.method === "POST") {
+      await db().query("INSERT INTO audit_log (actor, action, target) VALUES ($1, 'self-check run', 'manual')", [session.email]);
+      await runHealthCheck("manual", RUN_NOW_MS);
+    }
+    const { rows } = await db().query(
+      `SELECT id, ran_at AS "at", trigger, files_total AS "filesTotal", files_checked AS "filesChecked", problem_count AS "problemCount",
+              orphan_files AS "orphanFiles", seconds::float AS seconds, problems
+       FROM health_checks ORDER BY id DESC LIMIT 30`);
+    return { jsonBody: { runs: rows.map((r, i) => (i === 0 ? r : { ...r, problems: undefined })) } };
+  },
+});
+
+// Every night (01:00 UTC, early morning in Israel).
+app.timer("daily-health-check", {
+  schedule: "0 0 1 * * *",
+  handler: async (_timer, context: InvocationContext) => {
+    const r = await runHealthCheck("daily", 8 * 60_000);
+    if (r.problemCount) context.error(`self-check found ${r.problemCount} problem(s)`);
+    else context.log(`self-check: ${r.filesChecked} file(s), no problems`);
   },
 });

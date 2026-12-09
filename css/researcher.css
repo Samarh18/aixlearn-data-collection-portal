@@ -1,10 +1,15 @@
 /* Researcher dashboard: tabs, stats, bars, transcript, question editor. */
 
 /* researcher */
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto;margin-bottom:24px}
-.tabs button{border:0;background:none;font:inherit;padding:10px 14px;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap}
+/* Researcher dashboard: tabs in a side panel on wide screens, wrapping chips on narrow ones, so every tab is always visible. */
+body.rwide .wrap{max-width:1280px}
+.dash{margin-top:20px;display:grid;grid-template-columns:200px minmax(0,1fr);gap:32px;align-items:start}
+.tabs{display:flex;flex-direction:column;gap:2px;position:sticky;top:16px;padding-inline-end:12px;border-inline-end:1px solid var(--line)}
+@media (max-width:900px){.dash{display:block}.tabs{flex-direction:row;flex-wrap:wrap;gap:6px;position:static;padding:0 0 16px;border:0;border-bottom:1px solid var(--line);margin-bottom:24px}}
+.tabs button{border:0;background:none;font:inherit;padding:9px 12px;color:var(--muted);cursor:pointer;border-radius:8px;text-align:start}
 .tabs button:hover{color:var(--fg)}
-.tabs button[aria-selected="true"]{color:var(--fg);border-bottom-color:var(--accent);font-weight:600}
+.tabs button[aria-selected="true"]{color:var(--fg);background:var(--accent-soft);font-weight:600}
+@media (max-width:900px){.tabs button{border:1px solid var(--line);padding:7px 12px}.tabs button[aria-selected="true"]{border-color:var(--accent)}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 .stat .v{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}

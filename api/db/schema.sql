@@ -200,3 +200,16 @@ FROM participants p
 LEFT JOIN submissions s ON s.participant_id = p.id
 LEFT JOIN assignment_files a ON a.submission_id = s.id
 GROUP BY p.id;
+
+-- One row per self-check run: every stored file is read again and compared with what was saved at upload.
+CREATE TABLE health_checks (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  ran_at        timestamptz NOT NULL DEFAULT now(),
+  trigger       text NOT NULL CHECK (trigger IN ('daily','manual')),
+  files_total   integer NOT NULL,
+  files_checked integer NOT NULL,
+  problem_count integer NOT NULL,
+  problems      jsonb NOT NULL DEFAULT '[]',   -- the first 200: [{sid, issue}]
+  orphan_files  integer,                       -- files in storage that no record points to (only counted on a full run)
+  seconds       numeric(8,1) NOT NULL
+);
