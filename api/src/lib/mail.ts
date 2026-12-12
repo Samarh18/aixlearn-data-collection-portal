@@ -4,27 +4,81 @@ import { appendFile } from "node:fs/promises";
 
 export type Language = "he" | "ar" | "en";
 
-export const CODE_MAIL: Record<Language, { subject: string; body: (code: string) => string }> = {
+// The sign-in email, in the language the student is using. Plain text is always sent too, and the page
+// has no links or images (nothing to load, and nothing for a spam filter to dislike).
+type Words = { subject: string; title: string; intro: string; expires: string; ignore: string; tagline: string };
+const WORDS: Record<Language, Words> = {
   he: {
-    subject: "הקוד שלכם לכניסה ל־AIxLearn",
-    body: code => `קוד הכניסה שלכם: ${code}\nהקוד תקף ל־10 דקות.\nאם לא ביקשתם קוד, אפשר להתעלם מההודעה.`,
+    subject: "\u200Fקוד הכניסה שלכם ל־AIxLearn\u200F",
+    title: "קוד הכניסה שלכם",
+    intro: "הזינו את הקוד הזה בדף הכניסה של \u200FAIxLearn\u200F.",
+    expires: "הקוד תקף ל־10 דקות.",
+    ignore: "אם לא ביקשתם קוד, אפשר להתעלם מההודעה.",
+    tagline: "מחקר על האופן שבו סטודנטים בטכניון משתמשים בכלי בינה מלאכותית ללמידה",
   },
   ar: {
     subject: "رمز الدخول إلى AIxLearn",
-    body: code => `رمز الدخول الخاص بك: ${code}\nالرمز صالح لمدة 10 دقائق.\nإذا لم تطلب رمزًا، يمكنك تجاهل هذه الرسالة.`,
+    title: "رمز الدخول الخاص بك",
+    intro: "أدخل هذا الرمز في صفحة الدخول إلى AIxLearn.",
+    expires: "الرمز صالح لمدة 10 دقائق.",
+    ignore: "إذا لم تطلب رمزًا، يمكنك تجاهل هذه الرسالة.",
+    tagline: "بحث حول كيفية استخدام طلاب التخنيون لأدوات الذكاء الاصطناعي في التعلّم",
   },
   en: {
     subject: "Your AIxLearn sign-in code",
-    body: code => `Your sign-in code is: ${code}\nIt expires in 10 minutes.\nIf you didn't ask for a code, you can ignore this email.`,
+    title: "Your sign-in code",
+    intro: "Enter this code on the AIxLearn sign-in page.",
+    expires: "It expires in 10 minutes.",
+    ignore: "If you didn't ask for a code, you can ignore this email.",
+    tagline: "Research on how Technion students use AI tools for learning",
   },
 };
 
+const text = (w: Words, code: string) => `${w.title}: ${code}\n${w.expires}\n${w.ignore}`;
+
+// Table layout and inline styles, because email programs ignore most other CSS. Right-to-left for Hebrew and Arabic.
+function html(language: Language, w: Words, code: string): string {
+  const rtl = language !== "en";
+  const align = rtl ? "right" : "left";
+  const dir = rtl ? "rtl" : "ltr"; // repeated on the cells: some mail programs drop it from <html>
+  const font = "-apple-system,'Segoe UI',Roboto,Arial,'Noto Sans Hebrew','Noto Sans Arabic',sans-serif";
+  return `<!DOCTYPE html>
+<html lang="${language}" dir="${rtl ? "rtl" : "ltr"}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${w.subject}</title></head>
+<body style="margin:0;padding:0;background:#f3f6f5;">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;">${w.title}: ${code}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f5;"><tr><td align="center" style="padding:24px 12px;">
+ <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #d6dfdc;border-radius:12px;overflow:hidden;font-family:${font};color:#142321;">
+  <tr><td dir="${dir}" style="background:#10302b;padding:20px 28px;font-size:22px;font-weight:700;letter-spacing:-0.01em;color:#ffffff;text-align:${align};"><span dir="ltr" style="unicode-bidi:isolate;">AI<span style="color:#5cc4b1;">x</span>Learn</span></td></tr>
+  <tr><td dir="${dir}" style="padding:28px 28px 8px;text-align:${align};">
+   <p style="margin:0 0 6px;font-size:16px;font-weight:600;">${w.title}</p>
+   <p style="margin:0;font-size:15px;line-height:1.5;color:#5a6a66;">${w.intro}</p>
+  </td></tr>
+  <tr><td align="center" style="padding:16px 28px;">
+   <div dir="ltr" style="display:inline-block;padding:14px 28px;background:#e0efeb;border:1px solid #b9d9d1;border-radius:10px;font-family:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-size:34px;font-weight:700;letter-spacing:0.28em;color:#09524a;">${code}</div>
+  </td></tr>
+  <tr><td dir="${dir}" style="padding:4px 28px 24px;text-align:${align};font-size:14px;line-height:1.6;color:#5a6a66;">${w.expires}<br>${w.ignore}</td></tr>
+  <tr><td dir="${dir}" style="padding:14px 28px;background:#f3f6f5;border-top:1px solid #d6dfdc;text-align:${align};font-size:12px;line-height:1.5;color:#5a6a66;">${w.tagline}</td></tr>
+ </table>
+</td></tr></table>
+</body>
+</html>`;
+}
+
+export const CODE_MAIL = Object.fromEntries((Object.keys(WORDS) as Language[]).map(l => [l, {
+  subject: WORDS[l].subject,
+  body: (code: string) => text(WORDS[l], code),
+  html: (code: string) => html(l, WORDS[l], code),
+}])) as Record<Language, { subject: string; body: (code: string) => string; html: (code: string) => string }>;
+
 // On Azure the code goes by email. On a developer's machine (MAIL_MODE=local) it is only logged.
-export async function sendCode(email: string, code: string, language: Language, context: InvocationContext): Promise<void> {
+// The email is always in Hebrew, whatever language the student uses on the site.
+export async function sendCode(email: string, code: string, _language: Language, context: InvocationContext): Promise<void> {
+  const language: Language = "he";
   const mail = CODE_MAIL[language];
   if (process.env.MAIL_MODE === "local" && !process.env.WEBSITE_SITE_NAME) {
     context.log(`LOCAL MAIL to ${email}: ${mail.subject}\n${mail.body(code)}`);
-    if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, code }) + "\n");
+    if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, code, language, html: mail.html(code) }) + "\n");
     return;
   }
   const { MAIL_CONNECTION, MAIL_SENDER } = process.env;
@@ -33,7 +87,7 @@ export async function sendCode(email: string, code: string, language: Language, 
   client ??= new EmailClient(MAIL_CONNECTION, { retryOptions: { maxRetries: 1, maxRetryDelayInMs: 2000 } });
   await client.beginSend({
     senderAddress: MAIL_SENDER,
-    content: { subject: mail.subject, plainText: mail.body(code) },
+    content: { subject: mail.subject, plainText: mail.body(code), html: mail.html(code) },
     recipients: { to: [{ address: email }] },
   });
 }

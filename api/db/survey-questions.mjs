@@ -12,7 +12,8 @@ export const SURVEY_QUESTIONS = [
   { id: "sv_age", type: "choice", text: { he: "מה הגיל שלכם?", ar: "كم عمرك؟", en: "How old are you?" },
     options: ["18-24", "25-34", "35-44", "45+"].map(v => ({ v, he: v, ar: v, en: v })) },
   { id: "sv_gender", type: "choice", text: { he: "מה המין שלכם?", ar: "ما هو جنسك؟", en: "What is your gender?" },
-    options: [{ v: "Male", he: "זכר", ar: "ذكر", en: "Male" }, { v: "Female", he: "נקבה", ar: "أنثى", en: "Female" }] },
+    options: [{ v: "Male", he: "זכר", ar: "ذكر", en: "Male" }, { v: "Female", he: "נקבה", ar: "أنثى", en: "Female" },
+      { v: "Prefer not to say", he: "מעדיף/ה לא לומר", ar: "أفضّل عدم الإفصاح", en: "Prefer not to say" }] },
   { id: "sv_ai_frequency", type: "choice",
     text: { he: "באיזו תדירות אתם משתמשים בבינה מלאכותית בחיי היום־יום שלכם?", ar: "كم مرة تستخدم الذكاء الاصطناعي في حياتك اليومية؟", en: "How often do you use AI in your daily life?" },
     options: [
@@ -53,7 +54,8 @@ export const SURVEY_QUESTIONS = [
       { v: "Streaming services", he: "שירותי סטרימינג (כגון YouTube, Netflix, Apple TV)", ar: "خدمات البث (مثل YouTube وNetflix وApple TV)", en: "Streaming services (such as YouTube, Netflix, Apple TV)" },
       { v: "Calculator app", he: "אפליקציית מחשבון בטלפון חכם", ar: "تطبيق الآلة الحاسبة في الهاتف الذكي", en: "Smartphone calculator app" },
       { v: "Self-checkout", he: "עמדת תשלום עצמית (קופה בשירות עצמי)", ar: "نقطة دفع ذاتي (صندوق خدمة ذاتية)", en: "Self-checkout (self-service register)" },
-      { v: "Vending machine", he: "מכונת מכירה אוטומטית (למשל מכונת שתייה)", ar: "آلة بيع أوتوماتيكية (مثل آلة المشروبات)", en: "Vending machine (for example a drinks machine)" }] },
+      { v: "Vending machine", he: "מכונת מכירה אוטומטית (למשל מכונת שתייה)", ar: "آلة بيع أوتوماتيكية (مثل آلة المشروبات)", en: "Vending machine (for example a drinks machine)" },
+      { v: "None", he: "אף אחת מהטכנולוגיות האלה", ar: "لا شيء من هذه التقنيات", en: "None of these" }] },
   { id: "sv_k_wrong_info", type: "choice",
     text: { he: "לעיתים קשה לזהות אם כלי בינה מלאכותית גנרטיבית מספק מידע שגוי.", ar: "من الصعب أحيانًا معرفة ما إذا كانت أداة الذكاء الاصطناعي التوليدي تقدّم معلومات خاطئة.", en: "It is sometimes hard to tell whether a generative AI tool is giving wrong information." },
     options: trueFalse },
@@ -76,6 +78,15 @@ export async function addSurveyQuestions(client) {
        ON CONFLICT (id) DO NOTHING`,
       [q.id, q.type, JSON.stringify(q.text), JSON.stringify((q.options ?? []).map(o => ({ locked: false, ...o }))), !note]);
     added += r.rowCount ?? 0;
+  }
+  // Options added after the first release: put them on questions that already exist (never twice).
+  for (const q of SURVEY_QUESTIONS) {
+    for (const o of q.options ?? []) {
+      await client.query(
+        `UPDATE questions SET options = options || $3::jsonb
+          WHERE id = $1 AND NOT EXISTS (SELECT 1 FROM jsonb_array_elements(options) e WHERE e->>'v' = $2)`,
+        [q.id, o.v, JSON.stringify([{ locked: false, ...o }])]);
+    }
   }
   return added;
 }

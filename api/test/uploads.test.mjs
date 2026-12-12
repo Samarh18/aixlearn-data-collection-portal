@@ -349,6 +349,7 @@ test("the general questionnaire: required before uploading, editable afterwards,
     sv_ai_tools: ["ChatGPT", "Claude"], sv_k_programming: "No", sv_k_prompt_wording: "False",
     sv_k_ai_technologies: ["Social networks", "Streaming services"], sv_k_wrong_info: "True", sv_k_how_it_answers: "True", sv_k_varied_answers: "True" };
 
+  assert.equal(psql("SELECT count(*) FROM questions WHERE id IN ('sv_gender', 'sv_k_ai_technologies') AND options @> '[{\"v\": \"Prefer not to say\"}]' OR options @> '[{\"v\": \"None\"}]' AND id = 'sv_k_ai_technologies'"), "2");
   assert.equal((await survey()).body.done, false);
   assert.equal((await call("GET", "/me", { cookie: b })).body.survey.done, false);
   const blocked = await upload(b, exam, chat("survey one"));
