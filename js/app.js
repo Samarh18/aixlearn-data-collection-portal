@@ -25,19 +25,19 @@ function render(){
  seg.innerHTML=Object.entries(LANGS).map(([k,v])=>`<button lang="${k}" data-lang="${k}" aria-pressed="${k===lang}">${v.label}</button>`).join("");
  seg.querySelectorAll("[data-lang]").forEach(b=>b.onclick=()=>setLang(b.dataset.lang));
  $("#whoami").innerHTML=view!=="student"&&R.in?`${esc(R.email)}<button class="btn small hdr-btn" id="ra-out">Sign out</button>`:"";
- const sub=$("#subnav");sub.hidden=view!=="student"||S.step==="signin"||S.step==="landing";
- sub.querySelector(".subnav-in").innerHTML=sub.hidden?"":`<span class="signed">${S.me?esc(t("signedInAs",{e:"\u2068"+S.me.email+"\u2069"})):""}</span>
-  <div class="navbtns">${S.me?`<button data-nav="home" ${S.step==="home"?'aria-current="page"':""}>${UP_ICON}<span>${esc(t("uploadTitle"))}</span></button>
-   ${surveyQs().length?`<button data-nav="survey" ${S.step==="survey"?'aria-current="page"':""}>${LIST_ICON}<span>${esc(t("navSurvey"))}</span></button>`:""}
-   <button data-nav="profile" ${S.step==="profile"?'aria-current="page"':""}>${USER_ICON}<span>${esc(t("editProfile"))}</span></button>`:""}
-   <button id="st-out">${OUT_ICON}<span>${esc(t("backToSignin"))}</span></button></div>`;
- if($("#st-out"))$("#st-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[]}S=fresh();S.step="signin";pendingFile=null;pendingPdf=null;render();window.scrollTo({top:0})};
- document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.lastDetails=null;S.reused=false;S.step=b.dataset.nav;render();window.scrollTo({top:0})});
+ $("#subnav").hidden=true; // the old top bar; the student's navigation is now a side panel
+ const side=view!=="student"||S.step==="signin"||S.step==="landing"?"":`<aside class="stside">${S.me?`<p class="signed">${esc(t("signedInAs",{e:"\u2068"+S.me.email+"\u2069"}))}</p>`:""}
+   <nav class="stnav">${S.me?`<button data-nav="home" class="primary" ${S.step==="home"?'aria-current="page"':""}>${UP_ICON}<span>${esc(t("uploadTitle"))}</span></button>
+    <button data-nav="profile" ${S.step==="profile"?'aria-current="page"':""}>${USER_ICON}<span>${esc(t("editProfile"))}</span></button>
+    ${surveyQs().length?`<button data-nav="survey" ${S.step==="survey"?'aria-current="page"':""}>${LIST_ICON}<span>${esc(t("navSurvey"))}</span></button>`:""}`:""}
+    <button id="st-out" class="out">${OUT_ICON}<span>${esc(t("backToSignin"))}</span></button></nav></aside>`;
  const note=$("#reqnote");note.hidden=view!=="student"||S.step==="landing";
  note.firstElementChild.innerHTML=note.hidden?"":esc(t("reqNote")).replace("*",STAR);
  document.body.classList.toggle("rwide",view!=="student"&&R.in);
- if(view==="student"){$("#app").innerHTML=renderStudent();bindStudent()}
+ if(view==="student"){const body=renderStudent();$("#app").innerHTML=side?`<div class="stdash">${side}<div class="stmain">${body}</div></div>`:body;bindStudent()}
  else if(R.in){$("#app").innerHTML=renderResearch();bindResearch();$("#ra-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[];participants.length=0}R={email:"",codeSent:false,in:false};setView("student")}}
  else{$("#app").innerHTML=rSigninView();bindRSignin()}
+ if($("#st-out"))$("#st-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[]}S=fresh();S.step="signin";pendingFile=null;pendingPdf=null;render();window.scrollTo({top:0})};
+ document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.lastDetails=null;S.reused=false;S.step=b.dataset.nav;render();window.scrollTo({top:0})});
 }
 if(LIVE)startLive();else render();
