@@ -7,7 +7,7 @@ const AN_STUDENT="var(--v-s1)",AN_MODEL="var(--v-s2)";
 
 const anRoundName=r=>typeof r.name==="string"?r.name:(r.name&&r.name.en)||r.id;
 const anPool=()=>submissions.filter(s=>s.ok&&typeof s.studentTurns==="number");
-const anPick=()=>anPool().filter(s=>(!an.round||s.round===an.round)&&(!an.course||s.course===an.course)&&(!an.tool||s.tool===an.tool)
+const anPick=()=>anPool().filter(s=>(!an.round||s.round===an.round)&&(!an.course||courseKey(s)===an.course)&&(!an.tool||toolKey(s)===an.tool)
  &&(!an.purpose||s.purpose===an.purpose)&&(!an.moed||s.moed===an.moed)&&(!an.from||s.date>=an.from)&&(!an.to||s.date<=an.to));
 
 function anFilters(){
@@ -15,8 +15,8 @@ function anFilters(){
  const sel=(k,label,opts)=>`<label class="f"><span class="lt">${label}</span><span class="ctl"><select data-an="${k}"><option value="">All</option>${opts.map(([v,l])=>`<option value="${esc(v)}"${an[k]===v?" selected":""}>${esc(l)}</option>`).join("")}</select></span></label>`;
  return `<div class="vfilters">
   ${sel("round","Round",rounds.filter(r=>pool.some(s=>s.round===r.id)).map(r=>[r.id,anRoundName(r)]))}
-  ${sel("course","Course",uniq(s=>s.course).map(c=>[c,c==="other"?"Other":`${c} ${courseName(c)}`]))}
-  ${sel("tool","AI tool",uniq(s=>s.tool).map(t=>[t,t]))}
+  ${sel("course","Course",uniq(courseKey).map(c=>[c,courseLabel(c)]))}
+  ${sel("tool","AI tool",uniq(toolKey).map(t=>[t,toolLabel(t)]))}
   ${sel("purpose","Purpose",uniq(s=>s.purpose).map(p=>[p,p]))}
   ${sel("moed","Exam sitting",uniq(s=>s.moed).map(m=>[m,m]))}
   <label class="f"><span class="lt">From</span><span class="ctl"><input type="date" data-an="from" value="${esc(an.from)}"></span></label>
@@ -36,7 +36,8 @@ function anQuestions(list){
   const given=list.map(s=>(s.custom||{})[x.id]).filter(v=>v!==undefined&&v!=="");
   if(!given.length)return "";
   const scale=x.opts.every(o=>/^\d+$/.test(o.v)),counts=anCount(given);
-  const rows=x.opts.map(o=>[(scale?o.v+" · ":"")+o.en,counts.get(o.v)||0,Math.round((counts.get(o.v)||0)/given.length*100)+"%"]);
+  const typed=list.filter(s=>(s.custom||{})[x.id]==="Other").map(s=>(s.custom||{})[x.id+"_other"]);
+  const rows=otherRows(x.opts,given,typed,o=>(scale?o.v+" · ":"")+o.en).map(([l,n])=>[l,n,Math.round(n/given.length*100)+"%"]);
   const mean=scale?given.reduce((a,v)=>a+Number(v),0)/given.length:null;
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(given.length)}${mean===null?"":` · average ${vzNum(mean)} (1 = lowest, ${x.opts.length} = highest)`}`,vzBars(rows));
  }).join("");
@@ -49,7 +50,8 @@ function anSurvey(list){
   const given=people.map(p=>p.survey[x.id]).filter(v=>v!==undefined&&v!==""&&!(Array.isArray(v)&&!v.length));
   if(!given.length)return "";
   const counts=anCount(given.flat()),n=given.length;
-  const rows=x.opts.map(o=>[o.en,counts.get(o.v)||0,Math.round((counts.get(o.v)||0)/n*100)+"%"]);
+  const typed=people.filter(p=>[].concat(p.survey[x.id]||[]).includes("Other")).map(p=>p.survey[x.id+"_other"]);
+  const rows=otherRows(x.opts,given.flat(),typed,o=>o.en).map(([l,c])=>[l,c,Math.round(c/n*100)+"%"]);
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(n)} participant${n===1?"":"s"}${x.type==="multi"?" · several answers allowed, so the percentages add up to more than 100":""}`,vzBars(rows));
  }).join("");
  return panels?`<h3>General questionnaire</h3><div class="vgrid">${panels}</div>`:"";
@@ -62,9 +64,9 @@ function anBody(){
  const turnsC=list.map(s=>s.turns),wordsC=list.map(s=>s.studentWords+s.modelWords);
  const shares=people.filter(p=>p.words>0).map(p=>p.sw/p.words*100);
 
- const tools=[...new Set(list.map(s=>s.tool))].map(t=>{const x=list.filter(s=>s.tool===t);return[`${t} (n=${x.length})`,vzAvg(x.map(s=>s.studentTurns)),vzAvg(x.map(s=>s.modelTurns)),x.length]}).sort((a,b)=>b[3]-a[3]);
- const courseGroups=[...new Set(list.map(s=>s.course))].map(c=>{const x=list.filter(s=>s.course===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).filter(g=>g.people>=AN_MIN_COURSE_PARTICIPANTS).sort((a,b)=>b.n-a.n).slice(0,AN_TOP_COURSES);
- const hidden=new Set(list.map(s=>s.course)).size-courseGroups.length;
+ const tools=[...new Set(list.map(toolKey))].map(t=>{const x=list.filter(s=>toolKey(s)===t);return[`${toolLabel(t)} (n=${x.length})`,vzAvg(x.map(s=>s.studentTurns)),vzAvg(x.map(s=>s.modelTurns)),x.length]}).sort((a,b)=>b[3]-a[3]);
+ const courseGroups=[...new Set(list.map(courseKey))].map(c=>{const x=list.filter(s=>courseKey(s)===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).filter(g=>g.people>=AN_MIN_COURSE_PARTICIPANTS).sort((a,b)=>b.n-a.n).slice(0,AN_TOP_COURSES);
+ const hidden=new Set(list.map(courseKey)).size-courseGroups.length;
  const purposeRows=[["Exam prep · Moed A",s=>s.purpose==="Exam prep"&&s.moed==="Moed A"],["Exam prep · Moed B",s=>s.purpose==="Exam prep"&&s.moed==="Moed B"],["Assignment",s=>s.purpose==="Assignment"]].map(([l,f])=>[l,list.filter(f).length]).filter(r=>r[1]);
  const labels=k=>anTop(anCount(list.flatMap(s=>s[k]||[])),10);
  const warn=anTop(anCount(list.flatMap(s=>s.warnings||[])),10);
@@ -87,7 +89,7 @@ function anBody(){
   ${anPanel("Student share of words",`Per participant, the percentage of their words that came from them rather than the AI. Overall: ${totalWords?vzNum(vzSum(list.map(s=>s.studentWords))/totalWords*100,0):0}%. ${anSummary(shares)}`,vzHist(shares,{unit:"%",fixed:{step:10,count:10}}))}
   <div class="vgrid">
    ${anPanel("By AI tool","Average turns per conversation, from the student and from the AI.",vzPairs(tools.map(t=>t.slice(0,3)),[["Student",AN_STUDENT],["AI",AN_MODEL]]))}
-   ${anPanel("By course",`Conversations per course, the ${AN_TOP_COURSES} largest with at least ${AN_MIN_COURSE_PARTICIPANTS} participants.${hidden>0?` ${hidden} other ${hidden===1?"course is":"courses are"} left out.`:""}`,vzBars(courseGroups.map(g=>[g.c==="other"?"Other":`${g.c} ${courseName(g.c)}`,g.n,`${g.people} participants`])))}
+   ${anPanel("By course",`Conversations per course (when "Other" was chosen, the text the student typed), the ${AN_TOP_COURSES} largest with at least ${AN_MIN_COURSE_PARTICIPANTS} participants.${hidden>0?` ${hidden} other ${hidden===1?"course is":"courses are"} left out.`:""}`,vzBars(courseGroups.map(g=>[courseLabel(g.c),g.n,`${g.people} participants`])))}
    ${anPanel("Purpose and exam sitting","Conversations in each group.",vzBars(purposeRows))}
    ${anPanel("Speaker labels, student","The 10 most used labels for the student's turns.",vzBars(labels("studentLabels")))}
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}

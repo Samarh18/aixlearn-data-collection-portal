@@ -15,3 +15,24 @@ const partnerUnreg=s=>s.unregistered||(s.unregisteredCount!=null?Array(s.unregis
 const pdfName=s=>`AIX-${s.sid}-${s.pid}-${s.course}-assignment.pdf`;
 const courseHtml=s=>s.course==="other"?`${esc(lbl("Other"))}${s.courseText?` <span class="muted">${esc(s.courseText)}</span>`:""}`:`<bdi>${esc(s.course)}</bdi> <span class="muted">${esc(cName(s.course))}</span>`;
 const ticketTotal=pid=>submissions.filter(s=>s.pid===pid&&!s.prePortal).reduce((a,s)=>a+ticketsFor(s),0);
+
+// For analysis, "Other" is replaced by what the student typed (empty text stays "Other").
+const typedText=t=>String(t||"").trim().replace(/\s+/g," ");
+const courseKey=s=>s.course!=="other"?s.course:(typedText(s.courseText)||"other");
+const courseLabel=k=>k==="other"?"Other (no text)":courses.some(c=>c.num===k)?`${k} ${courseName(k)}`:k;
+const toolKey=s=>s.tool!=="Other"?s.tool:(typedText(s.toolOther)||"Other");
+const toolLabel=k=>k==="Other"?"Other (no text)":k;
+// The wave that is open now (the newest one), or nothing.
+const liveWave=()=>rounds.filter(r=>r.open).sort((a,b)=>String(b.opens).localeCompare(String(a.opens)))[0]||null;
+// Rows for a question with an "Other" choice: the typed answers are counted instead of "Other".
+function otherRows(opts,given,typed,fmt){
+ const counts=anCount(given),rows=[];
+ for(const o of opts){
+  if(o.v!=="Other"){rows.push([fmt(o),counts.get(o.v)||0]);continue}
+  const texts=anCount(typed.map(typedText).filter(Boolean)),withText=[...texts.values()].reduce((a,b)=>a+b,0),blank=(counts.get("Other")||0)-withText;
+  [...texts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0])).forEach(([t,n])=>rows.push([t,n]));
+  if(blank>0)rows.push(["Other (no text)",blank]);
+  if(!texts.size&&blank<=0)rows.push([fmt(o),0]);
+ }
+ return rows;
+}
