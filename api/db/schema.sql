@@ -5,8 +5,8 @@
 CREATE TABLE rounds (
   id      text PRIMARY KEY,
   name    jsonb NOT NULL,                       -- {"en":..,"he":..,"ar":..}
-  opens   date NOT NULL,
-  closes  date NOT NULL CHECK (closes >= opens),
+  opens   date,                                 -- empty for the earlier Moodle round (dates not known)
+  closes  date CHECK (closes >= opens),
   is_open boolean NOT NULL DEFAULT false
 );
 
@@ -36,9 +36,12 @@ CREATE TABLE researchers (
 
 CREATE TABLE participants (
   id           bigint GENERATED ALWAYS AS IDENTITY (START WITH 1001) PRIMARY KEY,
-  email        text NOT NULL UNIQUE CHECK (email = lower(email)),
+  -- Empty for people from the earlier waves (Qualtrics, Moodle): their addresses were not kept. Their code is the same
+  -- one the portal calculates from an address, so they are linked to their history when they register (see me.ts).
+  email        text UNIQUE CHECK (email = lower(email)),
   code         text NOT NULL UNIQUE CHECK (code ~ '^P_[0-9a-f]{64}$'),   -- research code, see lib/secrets.ts
   joined_round text REFERENCES rounds,
+  legacy_source text CHECK (legacy_source IN ('qualtrics','moodle')),    -- set for people who only exist from an earlier wave
   created_at   timestamptz NOT NULL DEFAULT now()
 );
 
@@ -53,12 +56,13 @@ CREATE TABLE identities (
 
 CREATE TABLE profiles (
   participant_id         bigint PRIMARY KEY REFERENCES participants ON DELETE CASCADE,
-  year                   text NOT NULL,
+  -- The earlier waves did not always ask (or the answer was blank), so these may be empty for them.
+  year                   text,
   year_other             text CHECK (char_length(year_other) <= 40),
-  faculty                text NOT NULL,
+  faculty                text,
   faculty_other          text CHECK (char_length(faculty_other) <= 40),
-  gpa                    numeric(5,2) NOT NULL CHECK (gpa BETWEEN 0 AND 100),
-  previous_participation text NOT NULL,
+  gpa                    numeric(5,2) CHECK (gpa BETWEEN 0 AND 100),
+  previous_participation text,
   custom                 jsonb NOT NULL DEFAULT '{}'
 );
 
@@ -70,7 +74,7 @@ CREATE TABLE consents (
   participate    boolean NOT NULL,
   grades         boolean NOT NULL,
   recontact      boolean NOT NULL,
-  given_at       timestamptz NOT NULL DEFAULT now()
+  given_at       timestamptz DEFAULT now()      -- empty for the earlier Moodle consent (date not known)
 );
 
 CREATE TABLE submissions (
@@ -78,10 +82,10 @@ CREATE TABLE submissions (
   participant_id    bigint NOT NULL REFERENCES participants ON DELETE CASCADE,
   round_id          text NOT NULL REFERENCES rounds,
   course_num        text REFERENCES courses,
-  course_other      text CHECK (char_length(course_other) BETWEEN 1 AND 40),
+  course_other      text CONSTRAINT submissions_course_other_len CHECK (char_length(course_other) BETWEEN 1 AND CASE WHEN source = 'portal' THEN 40 ELSE 200 END),
   tool              text NOT NULL,
   tool_other        text CHECK (char_length(tool_other) <= 40),
-  purpose           text NOT NULL CHECK (purpose IN ('Exam prep','Assignment')),
+  purpose           text CHECK (purpose IN ('Exam prep','Assignment')),   -- empty only for earlier-wave files where it is unknown
   moed              text CHECK (moed IN ('Moed A','Moed B')),
   moed_reason       text,
   moed_reason_other text CHECK (char_length(moed_reason_other) <= 40),
@@ -99,10 +103,15 @@ CREATE TABLE submissions (
   warnings          text[] NOT NULL DEFAULT '{}',
   text_sha256       bytea NOT NULL UNIQUE,      -- one conversation, once, across all students
   blob_path         text NOT NULL UNIQUE,
-  created_at        timestamptz NOT NULL DEFAULT now(),
-  CHECK ((course_num IS NULL) <> (course_other IS NULL)),
-  CHECK ((purpose = 'Exam prep') = (moed IS NOT NULL)),
-  CHECK ((purpose = 'Assignment') = (joint IS NOT NULL))
+  created_at        timestamptz DEFAULT now(),    -- empty for Moodle files (date not known)
+  -- Where the conversation came from. Only 'portal' ones are shown to students; the rest are researcher-only.
+  source            text NOT NULL DEFAULT 'portal' CHECK (source IN ('portal','qualtrics-feb','qualtrics-july','moodle')),
+  task              text,                         -- Moodle: which task of the course (task1, task2, ...)
+  -- The portal's own rules are kept for portal uploads; earlier-wave files can be missing some answers.
+  CONSTRAINT submissions_course_rule CHECK (source <> 'portal' OR (course_num IS NULL) <> (course_other IS NULL)),
+  CONSTRAINT submissions_moed_rule CHECK (source <> 'portal' OR (purpose = 'Exam prep') = (moed IS NOT NULL)),
+  CONSTRAINT submissions_joint_rule CHECK (source <> 'portal' OR (purpose = 'Assignment') = (joint IS NOT NULL)),
+  CONSTRAINT submissions_course_both CHECK (course_num IS NULL OR course_other IS NULL)
 );
 CREATE INDEX ON submissions (participant_id);
 
@@ -197,7 +206,7 @@ CREATE VIEW participant_tickets AS
 SELECT p.id AS participant_id,
        (count(s.id) + count(DISTINCT coalesce(a.text_sha256, a.sha256)))::integer AS tickets
 FROM participants p
-LEFT JOIN submissions s ON s.participant_id = p.id
+LEFT JOIN submissions s ON s.participant_id = p.id AND s.source = 'portal'   -- earlier-wave files earn no tickets
 LEFT JOIN assignment_files a ON a.submission_id = s.id
 GROUP BY p.id;
 

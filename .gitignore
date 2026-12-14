@@ -7,3 +7,6 @@ node_modules/
 
 # Local project notes (not for the public repo)
 docs/project-notes.md
+
+# Private earlier-wave research data (kept on this computer only: not for Git, not for Azure)
+old-waves/

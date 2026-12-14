@@ -18,9 +18,9 @@ async function inspect(row: Record<string, any>): Promise<string[]> {
   try { bytes = await getFile(row.blob_path); } catch { issues.push("the stored conversation file is missing or cannot be read"); }
   if (bytes) {
     const { text, problem } = decodeText(bytes);
-    if (problem) issues.push(`the stored file now reads as "${problem}"`);
+    if (problem && (row.source === "portal" || problem === "empty")) issues.push(`the stored file now reads as "${problem}"`);
     if (!sha(text.replace(/\s+/g, " ").trim()).equals(row.text_sha256)) issues.push("the file's text no longer matches the fingerprint saved at upload");
-    const r = checkText(text, problem);
+    const r = checkText(text, row.source === "portal" ? problem : null);
     const differs = (name: string, stored: unknown, now: unknown) => { if (!same(stored, now)) issues.push(`${name}: saved ${JSON.stringify(stored)}, now ${JSON.stringify(now)}`); };
     differs("turns", row.turns, r.turns.length);
     differs("student turns", row.student_turns, r.studentTurns);
@@ -43,7 +43,7 @@ async function inspect(row: Record<string, any>): Promise<string[]> {
 export async function runHealthCheck(trigger: "daily" | "manual", budgetMs: number) {
   const started = Date.now(), deadline = started + budgetMs;
   const { rows } = await db().query(
-    `SELECT s.id, s.blob_path, s.text_sha256, s.turns, s.student_turns, s.model_turns, s.student_words, s.model_words,
+    `SELECT s.id, s.source, s.blob_path, s.text_sha256, s.turns, s.student_turns, s.model_turns, s.student_words, s.model_words,
             s.student_labels, s.model_labels, s.warnings, a.blob_path AS pdf_path, a.sha256 AS pdf_sha256
      FROM submissions s LEFT JOIN assignment_files a ON a.submission_id = s.id ORDER BY s.id`);
   const problems: Problem[] = [];

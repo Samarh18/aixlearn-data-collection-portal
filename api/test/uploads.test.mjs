@@ -166,7 +166,7 @@ test("researchers download CSVs and files for chosen conversations, and each dow
   assert.equal((await ask("nonsense", ids)).status, 400);
 
   const conv = (await ask("conversations", ids)).body.csv.split("\r\n");
-  assert.match(conv[0], /^participant_id,short_code,submission_id,file_name,round,date,course_number,course_name,/);
+  assert.match(conv[0], /^participant_id,short_code,submission_id,file_name,source,moodle_task,round,date,course_number,course_name,/);
   assert.equal(conv[0].includes("format"), false);
   assert.equal(conv.length - 2, ids.length, "one row each, then the empty end");
   assert.match(conv[1], /^P_[0-9a-f]{64},P_[0-9a-f]{8},S\d{4},AIX-S\d{4}-P_[0-9a-f]{8}-/);

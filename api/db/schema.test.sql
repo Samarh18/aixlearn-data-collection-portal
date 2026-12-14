@@ -32,6 +32,18 @@ SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, tool, 
 SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, turns, text_sha256, blob_path)
   VALUES (1002,'DEV','104031','Claude','Exam prep',2,'\x09','c/9')$q$, 'exam prep without exam period');
 
+
+-- earlier waves (Qualtrics, Moodle): fewer answers are fine, but only for those sources
+INSERT INTO participants (code, legacy_source) VALUES ('P_' || repeat('c', 64), 'moodle');
+INSERT INTO submissions (participant_id, round_id, course_other, tool, turns, text_sha256, blob_path, source, task)
+  VALUES ((SELECT id FROM participants WHERE legacy_source = 'moodle'), 'DEV', repeat('x', 120), 'Unknown', 1, '\x21', 'c/21', 'moodle', 'task1');
+SELECT expect((SELECT count(*) FROM participant_tickets WHERE tickets > 0 AND participant_id = (SELECT id FROM participants WHERE legacy_source = 'moodle')) = 0, 'earlier-wave files earn no tickets');
+SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, tool, turns, text_sha256, blob_path)
+  VALUES (1002,'DEV','Claude',2,'\x22','c/22')$q$, 'a portal upload still needs a course and purpose');
+SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, course_other, tool, turns, text_sha256, blob_path, source)
+  VALUES (1002,'DEV',repeat('x', 120),'Claude',2,'\x23','c/23','portal')$q$, 'the 40-character course text still applies to portal uploads');
+SELECT expect_error($q$INSERT INTO participants (code) VALUES ('P_' || repeat('c', 64))$q$, 'a code is still unique');
+
 DELETE FROM submissions WHERE id = 1;
 SELECT expect((SELECT tickets FROM participant_tickets WHERE participant_id = 1001) = 2, 'PDF ticket stays with the remaining conversation');
 SELECT expect((SELECT count(*) FROM blob_deletions) = 2, 'removed conversation queues both files');

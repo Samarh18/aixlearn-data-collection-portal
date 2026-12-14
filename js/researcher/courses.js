@@ -12,7 +12,7 @@ function courseView(){
    <div class="grid3"><label class="f"><span class="lt">Course number</span><input type="text" id="nc-num" inputmode="numeric" maxlength="6"></label><label class="f"><span class="lt">Hebrew name</span><input type="text" id="nc-he" dir="rtl" maxlength="80"></label><label class="f"><span class="lt">English name</span><input type="text" id="nc-name" maxlength="80"></label></div>
    <div class="row"><button class="btn small" id="nc-add">Add course</button></div></div>
   <div class="panel stack" style="min-width:0"><h3>Collection rounds</h3>
-   ${rounds.map((x,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px"><div><b>${esc(x.name.en)}</b><div class="muted mono" style="font-size:12.5px">${x.opens} → ${x.closes}</div></div><div class="row">${x.open?'<span class="chip ok">Open</span>':'<span class="chip neutral">Closed</span>'}<button class="btn ghost small" data-round="${i}">${x.open?"Close":"Open"}</button></div></div>`).join("")}
+   ${rounds.map((x,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px"><div><b>${esc(x.name.en)}</b><div class="muted mono" style="font-size:12.5px">${x.opens?`${x.opens} → ${x.closes}`:"no dates"}</div></div><div class="row">${x.open?'<span class="chip ok">Open</span>':'<span class="chip neutral">Closed</span>'}<button class="btn ghost small" data-round="${i}">${x.open?"Close":"Open"}</button></div></div>`).join("")}
    <p class="muted" style="font-size:13px">Only one round is open at a time.</p>
    <h4>Add a round</h4>
    <label class="f"><span class="lt">Round name</span><input type="text" id="nr-name" maxlength="60" placeholder="e.g. Spring 2027 · Moed A"></label>

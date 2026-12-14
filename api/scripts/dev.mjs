@@ -1,6 +1,6 @@
 // Local development: database, storage emulator, API and website on one address.
 // Test data and throwaway keys live in ~/.aixlearn-dev, outside the repo.
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdirSync, openSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, request } from "node:http";
@@ -72,6 +72,23 @@ children.push(spawn("func", ["start", "--port", String(API_PORT)], {
     DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, PSEUDONYM_KEY: keys.pseudonym, MAIL_MODE: "local", MAIL_FILE: mailFile },
 }));
 children.forEach(c => c.on("error", error => { console.error(error.message); stop(); }));
+
+// The earlier waves (private folder old-waves/ at the project root, not in Git): loaded into this local database once
+// the storage emulator is up. Does nothing when the folder is not there. Adds nothing twice.
+const oldWaves = join(site, "old-waves");
+if (existsSync(join(oldWaves, "manifest.json"))) {
+  const env = { ...process.env, DATABASE_URL: database, STORAGE_CONNECTION: storage };
+  const run = script => spawnSync(process.execPath, [join(api, "scripts", script)], { env, stdio: "inherit" });
+  const wait = setInterval(() => {
+    fetch(`http://127.0.0.1:${STORAGE_PORT}/`).then(() => {
+      clearInterval(wait);
+      console.log("\n  Loading the earlier waves (old-waves/) for the researcher dashboard...");
+      run("add-legacy.mjs");
+      run("legacy-load.mjs");
+      console.log("  Earlier waves ready.\n");
+    }, () => {});
+  }, 500);
+}
 
 // Sign-in codes are printed here instead of being emailed.
 let seen = 0;

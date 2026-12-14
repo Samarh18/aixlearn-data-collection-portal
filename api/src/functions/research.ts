@@ -14,14 +14,15 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
     `SELECT 'P' || p.id AS pid, p.code, f.faculty, coalesce(f.faculty_other, '') AS "facultyOther", f.year,
             coalesce(f.year_other, '') AS "yearOther", f.gpa::float AS gpa, f.previous_participation AS prev, f.custom,
             p.joined_round AS joined, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
-            c.grades AS "consentGrades", c.recontact, false AS withdrawn
+            c.grades AS "consentGrades", c.recontact, false AS withdrawn,
+            p.legacy_source AS "legacySource", EXISTS (SELECT 1 FROM identities i WHERE i.participant_id = p.id) AS "hasIdentity"
      FROM participants p
-     JOIN profiles f ON f.participant_id = p.id
+     LEFT JOIN profiles f ON f.participant_id = p.id
      JOIN LATERAL (SELECT grades, recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) c ON true
      ORDER BY p.id`);
   const rounds = await db().query(
     `SELECT id, name, to_char(opens, 'YYYY-MM-DD') AS opens, to_char(closes, 'YYYY-MM-DD') AS closes, is_open AS open
-     FROM rounds ORDER BY opens DESC`);
+     FROM rounds ORDER BY opens DESC NULLS LAST`);
   // Unregistered partners are only counted here; their addresses need "Show identity".
   const submissions = (await loadSubmissions()).map(({ unregistered, ...s }) => ({ ...s, unregisteredCount: unregistered.length }));
   const short = await shortCodeMap();
@@ -40,7 +41,13 @@ researcherRoute("research-identity", "research/identity/{pid}", ["POST"], async 
       `SELECT i.first_name AS first, i.last_name AS last, p.email FROM participants p
        JOIN identities i ON i.participant_id = p.id WHERE p.id = $1`, [id])
     : { rows: [] };
-  if (!rows[0]) return fail(404, "notFound");
+  if (!rows[0]) {
+    // People from the earlier waves have no stored identity: say so instead of failing.
+    const old = id ? (await db().query("SELECT 1 FROM participants WHERE id = $1 AND legacy_source IS NOT NULL", [id])).rowCount : 0;
+    if (!old) return fail(404, "notFound");
+    await audit(session.email, "identity shown", request.params.pid);
+    return { jsonBody: { first: "No name stored", last: "(earlier wave)", email: "no email stored" } };
+  }
   await audit(session.email, "identity shown", request.params.pid);
   return { jsonBody: rows[0] };
 });

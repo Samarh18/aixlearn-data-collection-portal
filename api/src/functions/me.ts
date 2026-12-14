@@ -44,11 +44,14 @@ async function register(session: Session, body: Record<string, unknown>): Promis
   const language = ["he", "ar", "en"].includes(str(body.language)) ? str(body.language) : "he";
 
   const created = await transaction(async client => {
-    const inserted = await client.query(
+    // Someone from an earlier wave already has a record under the same code (but no address): link it to this address.
+    const code = pseudonymCode(session.email);
+    const claimed = await client.query("UPDATE participants SET email = $1 WHERE code = $2 AND email IS NULL RETURNING id", [session.email, code]);
+    const inserted = claimed.rows[0] ? claimed : await client.query(
       `INSERT INTO participants (email, code, joined_round)
        VALUES ($1, $2, (SELECT id FROM rounds WHERE is_open AND current_date BETWEEN opens AND closes ORDER BY opens DESC LIMIT 1))
-       ON CONFLICT (email) DO NOTHING RETURNING id`,
-      [session.email, pseudonymCode(session.email)],
+       ON CONFLICT DO NOTHING RETURNING id`,
+      [session.email, code],
     );
     const id: string | undefined = inserted.rows[0]?.id;
     if (!id) return false;
@@ -58,7 +61,10 @@ async function register(session: Session, body: Record<string, unknown>): Promis
     );
     await client.query(
       `INSERT INTO profiles (participant_id, year, year_other, faculty, faculty_other, gpa, previous_participation, custom)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       ON CONFLICT (participant_id) DO UPDATE SET year = EXCLUDED.year, year_other = EXCLUDED.year_other,
+         faculty = EXCLUDED.faculty, faculty_other = EXCLUDED.faculty_other, gpa = EXCLUDED.gpa,
+         previous_participation = EXCLUDED.previous_participation, custom = EXCLUDED.custom`,
       [id, p.year, p.yearOther || null, p.faculty, p.facultyOther || null, p.gpa, p.prev, p.custom],
     );
     await client.query(

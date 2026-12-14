@@ -8,7 +8,8 @@ export async function shortCodeMap(): Promise<Map<string, string>> {
   return shortCodes((await db().query("SELECT code FROM participants")).rows.map(r => r.code));
 }
 
-// Submissions in the shape the website's pages use.
+// Submissions in the shape the website's pages use. With a participant (a student's own list) only portal uploads
+// come back: earlier-wave files are for researchers only. Without one (researchers) everything comes back.
 export async function loadSubmissions(participantId?: string, ids?: number[]) {
   const { rows } = await db().query(
     `SELECT s.*, p.code, encode(coalesce(a.text_sha256, a.sha256), 'hex') AS pdf_id,
@@ -19,7 +20,7 @@ export async function loadSubmissions(participantId?: string, ids?: number[]) {
                   AND NOT EXISTS (SELECT 1 FROM participants q WHERE q.email = x.email) ORDER BY x.email) AS unregistered
      FROM submissions s JOIN participants p ON p.id = s.participant_id
      LEFT JOIN assignment_files a ON a.submission_id = s.id
-     WHERE ($1::bigint IS NULL OR s.participant_id = $1) AND ($2::bigint[] IS NULL OR s.id = ANY($2))
+     WHERE ($1::bigint IS NULL OR (s.participant_id = $1 AND s.source = 'portal')) AND ($2::bigint[] IS NULL OR s.id = ANY($2))
      ORDER BY s.id`,
     [participantId ?? null, ids ?? null],
   );
@@ -30,6 +31,7 @@ export async function loadSubmissions(participantId?: string, ids?: number[]) {
       sid, pid, code: r.code, short: code, course, courseText: r.course_other ?? "", tool: r.tool, toolOther: r.tool_other ?? "",
       purpose: r.purpose, moed: r.moed ?? "", reason: r.moed_reason ?? "", reasonOther: r.moed_reason_other ?? "",
       partner: r.joint === null ? "" : r.joint ? "Yes" : "No", date: r.day, round: r.round_id, custom: r.custom,
+      source: r.source as string, task: (r.task ?? "") as string, prePortal: r.source !== "portal",
       ok: true, error: "", turns: r.turns, studentTurns: r.student_turns, modelTurns: r.model_turns,
       studentWords: r.student_words, modelWords: r.model_words, warnings: r.warnings,
       format: r.format, studentLabels: r.student_labels, modelLabels: r.model_labels,

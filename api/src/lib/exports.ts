@@ -41,14 +41,14 @@ export const parseIds = (values: unknown, prefix: "S" | "P"): number[] | null =>
 export async function conversationsCsv(ids: number[], header: boolean): Promise<string> {
   const [custom, n, list] = [await customQuestions("Each upload"), await names(), await loadSubmissions(undefined, ids)];
   const rows: Cell[][] = header ? [[
-    "participant_id", "short_code", "submission_id", "file_name", "round", "date", "course_number", "course_name", "course_other",
+    "participant_id", "short_code", "submission_id", "file_name", "source", "moodle_task", "round", "date", "course_number", "course_name", "course_other",
     "ai_tool", "ai_tool_other", "purpose", "exam_sitting", "exam_sitting_reason", "exam_sitting_reason_other",
     "submitted_with_partner", "partner_participant_ids", "partners_not_registered", "has_assignment_pdf",
     "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", ...headers(custom),
   ]] : [];
   for (const s of list) {
     rows.push([
-      s.code, s.short, s.sid, s.file, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
+      s.code, s.short, s.sid, s.file, s.source, s.task, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
       s.tool, s.toolOther, s.purpose, s.purpose === "Exam prep" ? s.moed : "", s.reason, s.reasonOther,
       s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
       s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "),
@@ -98,7 +98,7 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
             f.previous_participation AS prev, f.custom, c.grades, c.recontact,
             (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id)::int AS conversations
-     FROM participants p JOIN profiles f ON f.participant_id = p.id
+     FROM participants p LEFT JOIN profiles f ON f.participant_id = p.id
      JOIN LATERAL (SELECT grades, recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) c ON true
      WHERE p.id = ANY($1) ORDER BY p.id`, [ids]);
   const n = await names();

@@ -172,7 +172,7 @@ app.http("submission-remove", {
     if (!("id" in who)) return who;
     const id = /^S(\d{1,15})$/.exec(request.params.sid)?.[1];
     // Only their own: another student's number simply isn't found.
-    const removed = id ? await db().query("DELETE FROM submissions WHERE id = $1 AND participant_id = $2", [id, who.id]) : null;
+    const removed = id ? await db().query("DELETE FROM submissions WHERE id = $1 AND participant_id = $2 AND source = 'portal'", [id, who.id]) : null;
     if (!removed?.rowCount) return fail(404, "notFound");
     await purgeFiles();
     return { jsonBody: { submissions: await loadSubmissions(who.id) } };
