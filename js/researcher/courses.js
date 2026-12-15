@@ -11,14 +11,13 @@ function courseView(){
  const facs=courseFaculties();
  return `<div class="stack">
   <div class="panel stack" style="min-width:0"><div class="sectionhead"><h3>Courses</h3><button class="btn ghost small" data-csv="courses">${DL_ICON}<span>Download course list</span></button></div>
-   <p class="muted">${courses.length} Technion courses, all offered to students. Students search by number or name, and can choose Other for a course that isn't listed. The Hebrew and Arabic pages show the Hebrew name.</p>
-   <div class="row"><label class="f" style="flex:1;min-width:220px"><span class="lt">Search</span><input type="search" id="cs-q" value="${esc(courseQ.q)}" placeholder="Course number or name" autocomplete="off"></label>
-    <label class="f"><span class="lt">Faculty</span><select id="cs-fac"><option value="">All faculties</option>${facs.map(([en])=>`<option value="${esc(en)}" ${courseQ.fac===en?"selected":""}>${esc(en)}</option>`).join("")}</select></label></div>
+   <div class="vfilters"><label class="f" style="flex:1 1 280px;max-width:420px"><span class="lt">Search</span><span class="ctl"><input type="text" id="cs-q" value="${esc(courseQ.q)}" placeholder="Course number or name" autocomplete="off"></span></label>
+    <label class="f"><span class="lt">Faculty</span><span class="ctl"><select id="cs-fac"><option value="">All faculties</option>${facs.map(([en])=>`<option value="${esc(en)}" ${courseQ.fac===en?"selected":""}>${esc(en)}</option>`).join("")}</select></span></label></div>
    <p class="muted" id="cs-count" aria-live="polite">${courseRows().length} of ${courses.length} courses</p>
    <div class="tablewrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>Number</th><th>Hebrew name</th><th>English name</th><th>Faculty</th></tr></thead><tbody id="cs-rows">${courseRowsHtml()}</tbody></table></div>
    <h4>Add a course</h4>
    <div class="grid3"><label class="f"><span class="lt">Course number (8 digits)</span><input type="text" id="nc-num" inputmode="numeric" maxlength="8"></label><label class="f"><span class="lt">Hebrew name</span><input type="text" id="nc-he" dir="rtl" maxlength="200"></label><label class="f"><span class="lt">English name</span><input type="text" id="nc-name" maxlength="200"></label></div>
-   <label class="f"><span class="lt">Faculty</span><select id="nc-fac">${facs.map(([en,he],i)=>`<option value="${i}">${esc(en)}</option>`).join("")}</select></label>
+   <label class="f" style="max-width:420px"><span class="lt">Faculty</span><span class="ctl"><select id="nc-fac">${facs.map(([en,he],i)=>`<option value="${i}">${esc(en)}</option>`).join("")}</select></span></label>
    <div class="row"><button class="btn small" id="nc-add">Add course</button></div></div>
   <div class="panel stack" style="min-width:0"><h3>Collection rounds</h3>
    ${rounds.map((x,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px"><div><b>${esc(x.name.en)}</b><div class="muted mono" style="font-size:12.5px">${x.opens?`${x.opens} → ${x.closes}`:"no dates"}</div></div><div class="row">${x.open?'<span class="chip ok">Open</span>':'<span class="chip neutral">Closed</span>'}<button class="btn ghost small" data-round="${i}">${x.open?"Close":"Open"}</button></div></div>`).join("")}
