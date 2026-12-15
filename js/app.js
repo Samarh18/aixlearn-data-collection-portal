@@ -19,7 +19,7 @@ function render(){
  const shell=$("#shell");
  document.documentElement.lang=view==="student"?lang:"en";
  if(view==="student"){shell.lang=lang;shell.dir=LANGS[lang].dir}else{shell.lang="en";shell.dir="ltr"}
- $("#brand-sub").textContent=view==="student"?t("brandSub"):T.en.brandSub;
+ $("#skip").textContent=view==="student"?t("skipLink"):T.en.skipLink;$("#brand-sub").textContent=view==="student"?t("brandSub"):T.en.brandSub;
  $("#brand-sub").dir=view==="student"?LANGS[lang].dir:"ltr";$("#whoami").dir=view==="student"?LANGS[lang].dir:"ltr";
  const seg=$("#langseg");seg.hidden=view!=="student";
  seg.innerHTML=Object.entries(LANGS).map(([k,v])=>`<button lang="${k}" data-lang="${k}" aria-pressed="${k===lang}">${v.label}</button>`).join("");

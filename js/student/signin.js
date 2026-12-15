@@ -12,7 +12,7 @@ function signinView(){
   <label class="f"><span class="lt">${t("codeLabel")}${STAR}</span><input type="text" id="si-code" dir="ltr" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••"></label>
   <div class="row"><button class="btn" id="si-verify">${t("verify")}</button><button class="linkbtn" id="si-resend">${t("resend")}</button><button class="linkbtn" id="si-back">${t("diffEmail")}</button></div>`
   :`<div class="row"><button class="btn" id="si-send">${t("sendCode")}</button></div>`}
-  <div id="si-err" class="result err" hidden></div>
+  <div id="si-err" class="result err" role="alert" hidden></div>
   ${LIVE?"":`<div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="si-demo">${t("demoReturning")}</button><button class="btn ghost small" id="si-new">${t("demoNew")}</button></div></div>`}
   ${contactHtml()}
   <p style="font-size:13px"><button class="linkbtn" id="si-research">${t("researcherLink")}</button></p>

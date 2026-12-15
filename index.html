@@ -20,6 +20,7 @@
 </div></div>
 
 <div id="shell" lang="he" dir="rtl">
+  <a class="skip" id="skip" href="#main"></a>
   <header class="site" dir="ltr"><div class="wrap">
     <div class="brand"><div><div class="wordmark">AI<em>x</em>Learn</div><small id="brand-sub"></small></div></div>
     <div class="hdr-side">
@@ -28,9 +29,9 @@
     </div>
   </div></header>
   <nav class="subnav" id="subnav" hidden><div class="wrap subnav-in"></div></nav>
-  <main><div class="wrap" id="app"></div></main>
+  <main id="main" tabindex="-1"><div class="wrap" id="app"></div></main>
   <footer class="reqnote" id="reqnote" hidden><div class="wrap"></div></footer>
-  <div id="toast" class="toast" hidden></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 </div>
 
 <script src="js/config.js"></script>

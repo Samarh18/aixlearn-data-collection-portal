@@ -95,8 +95,8 @@ function homeView(){
     ${customFields("Each upload",d.custom||{})}
     ${pdfSection(d.purpose==="Assignment")}
     ${fileSection()}
-    <div id="up-err" class="result err" hidden></div>
-    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}${rejectHelpHtml()}</div>`:""}
+    <div id="up-err" class="result err" role="alert" hidden></div>
+    ${LR?`<div class="result err" role="alert"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}${rejectHelpHtml()}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
     <p class="muted reqhint">${esc(t("reqNote")).replace("*",STAR)}</p>
    </div>`}
