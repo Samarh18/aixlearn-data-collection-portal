@@ -6,13 +6,13 @@ const DL_CHUNK={conversations:300,turns:40,files:40,participants:300,assignments
 // The buttons for the Participants and Submissions tabs. Each downloads exactly what the tab's filters show.
 const DL_LABELS={participants:"Participants (CSV)",conversations:"Conversations (CSV)",turns:"Turns for coding (CSV)",files:"Conversation files (ZIP)",assignments:"Assignments list (CSV)",pdfs:"Assignment PDFs (ZIP)"};
 const dlButtons=kinds=>`<div style="display:flex;flex-wrap:wrap;gap:8px">${kinds.map(k=>`<button class="btn ghost small" id="dl-${k}">${DL_ICON}<span>${DL_LABELS[k]}</span></button>`).join("")}</div>`;
-async function dlFetch(kind,ids,label,button){
+async function dlFetch(kind,ids,label,button,extra){
  const chunk=DL_CHUNK[kind],out=[],span=button.querySelector("span"),was=span.textContent;
  button.disabled=true;
  try{
   for(let i=0;i<ids.length;i+=chunk){
    span.textContent=`${label}… ${Math.min(i+chunk,ids.length)} of ${ids.length}`;
-   const r=await api("POST","/research/export",{kind,ids:ids.slice(i,i+chunk),header:i===0});
+   const r=await api("POST","/research/export",{kind,ids:ids.slice(i,i+chunk),header:i===0,...extra});
    if(!r.ok){toast("The download didn't finish. Nothing was saved.");return null}
    out.push(r.data);
   }
@@ -20,12 +20,12 @@ async function dlFetch(kind,ids,label,button){
  }finally{button.disabled=false;span.textContent=was}
 }
 // group() gives what is shown right now: { sids: conversation ids, pids: participant ids, withPdf: ids of conversations with a PDF }.
-function bindDownloads(kinds,group){
+function bindDownloads(kinds,group,extra){
  const today=new Date().toISOString().slice(0,10);
  const run=(kind,label,pick,save)=>{const b=$("#dl-"+kind);if(!b)return;b.onclick=async e=>{
   if(!LIVE)return toast("Downloads work on the live site only.");
   const ids=pick(group());if(!ids.length)return toast("Nothing to download for these filters.");
-  const parts=await dlFetch(kind,ids,label,e.currentTarget);if(parts)save(parts)}};
+  const parts=await dlFetch(kind,ids,label,e.currentTarget,extra&&extra());if(parts)save(parts)}};
  const saveCsv=name=>parts=>downloadCsv(`aixlearn_${name}_${today}.csv`,parts.map(p=>p.csv).join(""));
  const saveZip=(name,files,what)=>{const a=document.createElement("a");a.href=URL.createObjectURL(makeZip(files));a.download=`aixlearn_${name}_${today}.zip`;
   document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);toast(`Downloaded ${files.length} ${what}`)};

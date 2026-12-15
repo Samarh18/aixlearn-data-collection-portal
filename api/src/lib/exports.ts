@@ -96,7 +96,8 @@ export async function readConversations(ids: number[]) {
   return out;
 }
 
-export async function turnsCsv(ids: number[], header: boolean): Promise<string> {
+// `who` limits the file to one side of the conversation: the student's turns or the AI's.
+export async function turnsCsv(ids: number[], header: boolean, who?: string): Promise<string> {
   const n = await names();
   const rows: Cell[][] = header ? [[
     "turn_id", "participant_id", "submission_id", "file_name", "round", "purpose", "exam_sitting", "course_number", "course_name",
@@ -104,11 +105,13 @@ export async function turnsCsv(ids: number[], header: boolean): Promise<string> 
   ]] : [];
   for (const { file, text, s } of await readConversations(ids)) {
     const seen = { student: 0, model: 0 };
-    parseTranscript(text).turns.forEach(([who, body], i) => {
+    parseTranscript(text).turns.forEach(([side, body], i) => {
+      const nth = ++seen[side];
+      if ((who === "student" || who === "model") && side !== who) return;
       rows.push([
         `${file.replace(/\.txt$/, "")}-${i + 1}`, s.code, s.sid, file, n.rounds.get(s.round) ?? s.round, s.purpose,
         s.purpose === "Exam prep" ? s.moed : "", s.course, n.courses.get(s.course) ?? "",
-        i + 1, who, ++seen[who], countWords(body), body, "", "",
+        i + 1, side, nth, countWords(body), body, "", "",
       ]);
     });
   }

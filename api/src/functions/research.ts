@@ -95,7 +95,7 @@ researcherRoute("research-export", "research/export", ["POST"], async request =>
   if (kind === "files") return { jsonBody: { files: (await readConversations(ids)).map(({ file, text }) => ({ name: file, text })) } };
   if (kind === "pdfs") return { jsonBody: { files: await readPdfs(ids) } };
   const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv, assignments: assignmentsCsv }[kind];
-  return { jsonBody: { csv: await build(ids, header) } };
+  return { jsonBody: { csv: kind === "turns" ? await turnsCsv(ids, header, str(body?.who)) : await build(ids, header) } };
 });
 
 // A course that is missing from the list. The number is 8 digits, as in the Technion's own list.

@@ -182,6 +182,10 @@ test("researchers download CSVs and files for chosen conversations, and download
   assert.match(turns[0], /^turn_id,participant_id,submission_id,file_name,round,purpose,exam_sitting,course_number,course_name,turn_index,category,category_turn_index,word_count,text,code,notes$/);
   assert.equal(turns.filter(l => /,student,/.test(l)).length > 0 && turns.filter(l => /,model,/.test(l)).length > 0, true);
   assert.match(turns[1], /,1,student,1,\d+,.*,,$/);
+  const only = who => call("POST", "/research/export", { cookie: r, body: { kind: "turns", ids, who } }).then(x => x.body.csv.split("\r\n").slice(1, -1));
+  const students = await only("student"), models = await only("model");
+  assert.ok(students.length > 0 && models.length > 0 && students.length + models.length === turns.length - 2);
+  assert.ok(students.every(l => /,student,/.test(l)) && models.every(l => /,model,/.test(l)));
 
   const withPdf = (await call("GET", "/research/data", { cookie: r })).body.submissions.filter(s => s.pdf).map(s => s.sid);
   assert.ok(withPdf.length >= 3, "the test has assignments with PDFs");
