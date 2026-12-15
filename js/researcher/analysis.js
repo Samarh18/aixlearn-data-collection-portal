@@ -82,6 +82,22 @@ function anProfile(people){
   ${yesNo("Agreed to be contacted again",p=>p.recontact)}
   ${added}</div>`);
 }
+// The knowledge questions that have an answer key: how many got each one right, and how many questions each person got right.
+// An answer counts as right only if it matches the key exactly (for the several-answer question, the whole set).
+function anKnowledge(all){
+ const qs=questions.filter(x=>x.key&&x.key.length&&(x.type==="choice"||x.type==="multi"));
+ const people=all.filter(p=>p.survey);
+ if(!qs.length||!people.length)return "";
+ const answered=(p,x)=>{const v=p.survey[x.id];return v!==undefined&&v!==""&&!(Array.isArray(v)&&!v.length)};
+ const right=(p,x)=>{const got=[].concat(p.survey[x.id]).slice().sort(),want=x.key.slice().sort();return got.length===want.length&&got.every((v,i)=>v===want[i])};
+ const rows=qs.map(x=>{const a=people.filter(p=>answered(p,x));return[esc(x.text.en),a.filter(p=>right(p,x)).length,a.length?Math.round(a.filter(p=>right(p,x)).length/a.length*100)+"%":"—",a.length]})
+  .filter(r=>r[3]).map(r=>[r[0]+` (n=${r[3]})`,r[1],r[2]]);
+ const complete=people.filter(p=>qs.every(x=>answered(p,x)));
+ const scores=complete.map(p=>qs.filter(x=>right(p,x)).length);
+ return anSection("knowledge","Knowledge questions",`<div class="vgrid">
+  ${anPanel("Answered correctly","Share of the participants who answered each question and got it right (matching the answer key exactly).",vzBars(rows))}
+  ${anPanel("Correct answers per person",`Out of ${qs.length}, for the ${vzNum(complete.length)} participant${complete.length===1?"":"s"} who answered every knowledge question. ${anSummary(scores)}`,vzHist(scores,{fixed:{step:1,count:qs.length+1}}))}</div>`);
+}
 // The general questionnaire, for everyone who has answered it.
 function anSurvey(all){
  const people=all.filter(p=>p.survey);
@@ -90,7 +106,7 @@ function anSurvey(all){
   if(!given.length)return "";
   const counts=anCount(given.flat()),n=given.length;
   const typed=people.filter(p=>[].concat(p.survey[x.id]||[]).includes("Other")).map(p=>p.survey[x.id+"_other"]);
-  const rows=otherRows(x.opts,given.flat(),typed,o=>o.en).map(([l,c])=>[l,c,Math.round(c/n*100)+"%"]);
+  const rows=otherRows(x.opts,given.flat(),typed,o=>o.en+((x.key||[]).includes(o.v)?" ✓":"")).map(([l,c])=>[l,c,Math.round(c/n*100)+"%"]);
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(n)} participant${n===1?"":"s"}${x.type==="multi"?" · several answers allowed, so the percentages add up to more than 100":""}`,vzBars(rows));
  }).join("");
  return panels?anSection("survey","General questionnaire",`<div class="vgrid">${panels}</div>`):"";
@@ -102,7 +118,7 @@ const anFiltered=()=>an.course||an.tool||an.purpose||an.moed||an.from||an.to;
 function anParticipants(list){
  const people=anFiltered()?[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(Boolean):participants.filter(p=>!an.round||p.joined===an.round);
  if(!people.length)return `<h3>Participants</h3><div class="panel"><p class="muted">${anFiltered()?"No participants have a conversation in this group.":participants.length?"No participants joined in this round.":"No participants yet. They appear here once students sign up."}</p></div>`;
- return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} ${anFiltered()?`with a conversation in this group`:`signed up${an.round?" in this round":""}, whether or not they have uploaded anything`}.</p>${anProfile(people)}${anSurvey(people)}`;
+ return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} ${anFiltered()?`with a conversation in this group`:`signed up${an.round?" in this round":""}, whether or not they have uploaded anything`}.</p>${anProfile(people)}${anKnowledge(people)}${anSurvey(people)}`;
 }
 function anBody(){
  const list=anPick(),ps=anParticipants(list);

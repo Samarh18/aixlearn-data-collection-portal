@@ -41,6 +41,8 @@ function readOptions(input: unknown, stored: Option[]): Option[] | null {
 }
 
 const columns = `id, scope, type, text, options AS opts, core, required, retired`;
+// Researchers also see the answer key of the knowledge questions (students never do: the catalog does not select it).
+const withKey = `${columns}, answer_key AS key`;
 const SCOPES = ["Profile", "Each upload", "Survey"];
 const TYPES = ["choice", "multi", "text", "number", "note"];
 const withOptions = (type: string) => type === "choice" || type === "multi";
@@ -49,7 +51,7 @@ const slug = (text: string) => text.toLowerCase().replace(/[^a-z0-9]+/g, "_").re
 
 researcherRoute("research-questions", "research/questions", ["GET", "POST"], async (request, session) => {
   if (request.method === "GET") {
-    return { jsonBody: { questions: (await db().query(`SELECT ${columns} FROM questions ORDER BY position, id`)).rows } };
+    return { jsonBody: { questions: (await db().query(`SELECT ${withKey} FROM questions ORDER BY position, id`)).rows } };
   }
   const body = await readJson(request);
   const scope = String(body?.scope), type = String(body?.type);

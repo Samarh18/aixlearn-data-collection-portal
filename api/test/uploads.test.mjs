@@ -401,6 +401,18 @@ test("the general questionnaire: required before uploading, editable afterwards,
   psql("DELETE FROM questions WHERE scope = 'Survey'");
 });
 
+test("the answer key of the knowledge questions is for researchers only", async () => {
+  const r = await signIn(R, "researcher");
+  execFileSync(process.execPath, ["scripts/add-survey.mjs"], { env: process.env });
+  const mine = (await call("GET", "/research/questions", { cookie: r })).body.questions;
+  assert.deepEqual(mine.find(q => q.id === "sv_k_programming").key, ["No"]);
+  assert.deepEqual(mine.find(q => q.id === "sv_k_ai_technologies").key, ["Social networks", "Streaming services"]);
+  assert.equal(mine.filter(q => q.key).length, 6);
+  const shown = (await call("GET", "/catalog")).body.questions;
+  assert.ok(shown.some(q => q.id === "sv_k_programming"));
+  assert.equal(JSON.stringify(shown).includes("answer_key") || shown.some(q => "key" in q), false, "students never get the key");
+});
+
 test("every Technion course is on the list, and researchers can add a missing one", async () => {
   const list = (await call("GET", "/catalog")).body.courses;
   assert.equal(list.length >= 1280, true);

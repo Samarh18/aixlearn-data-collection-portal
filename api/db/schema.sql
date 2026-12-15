@@ -28,6 +28,7 @@ CREATE TABLE questions (
   required boolean NOT NULL DEFAULT true,
   retired  boolean NOT NULL DEFAULT false,
   position integer NOT NULL,
+  answer_key jsonb,   -- correct answer(s) of a knowledge question, by option value; researchers only
   CHECK (NOT (core AND retired))
 );
 

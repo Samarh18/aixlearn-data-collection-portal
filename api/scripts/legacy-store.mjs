@@ -56,8 +56,8 @@ export async function store(rows, { databaseUrl, storageConnection }) {
     for (const w of Object.values(WAVE)) {
       // Moodle files have no dates: left empty (to be filled in later).
       const dates = rows.filter(r => r.source === w.source && r.date).map(r => r.date).sort();
-      await client.query("INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ($1,$2,$3,$4,false)
-        ON CONFLICT (id) DO UPDATE SET opens = coalesce(rounds.opens, EXCLUDED.opens), closes = coalesce(rounds.closes, EXCLUDED.closes)",
+      await client.query(`INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ($1,$2,$3,$4,false)
+        ON CONFLICT (id) DO UPDATE SET opens = coalesce(rounds.opens, EXCLUDED.opens), closes = coalesce(rounds.closes, EXCLUDED.closes)`,
         [w.round, JSON.stringify(w.name), dates[0]?.slice(0, 10) ?? null, dates.at(-1)?.slice(0, 10) ?? null]);
     }
     const courseNums = new Set((await client.query("SELECT num FROM courses")).rows.map(r => r.num));

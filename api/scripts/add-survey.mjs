@@ -18,6 +18,7 @@ try {
     updated_at     timestamptz NOT NULL DEFAULT now())`);
   const role = await client.query("SELECT 1 FROM pg_roles WHERE rolname = 'aixapp'");
   if (role.rowCount) await client.query("GRANT SELECT, INSERT, UPDATE, DELETE ON surveys TO aixapp");
+  await client.query("ALTER TABLE questions ADD COLUMN IF NOT EXISTS answer_key jsonb");
   const added = await addSurveyQuestions(client);
   await client.query("COMMIT");
   console.log(`questionnaire ready: ${added} question(s) added${role.rowCount ? ", aixapp granted" : ""}`);
