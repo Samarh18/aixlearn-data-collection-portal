@@ -1,5 +1,5 @@
 import { db } from "../db";
-import { conversationsCsv, parseIds, participantsCsv, readConversations, turnsCsv } from "../lib/exports";
+import { assignmentsCsv, conversationsCsv, parseIds, participantsCsv, readConversations, readPdfs, turnsCsv } from "../lib/exports";
 import { fail, readJson, str } from "../lib/http";
 import { loadSubmissions, shortCodeMap } from "../lib/records";
 import { audit, researcherRoute } from "../lib/researcher";
@@ -76,12 +76,14 @@ researcherRoute("research-recontact", "research/recontact", ["POST"], async (_re
 });
 
 // Downloads. The page asks for a few at a time, so any number of conversations can be downloaded.
-// Downloads are not written to the audit log. Assignment PDFs are not offered (there is no virus scan).
+// Downloads are not written to the audit log. The assignment PDFs are student uploads and are not virus-scanned.
 const KINDS = {
   conversations: { prefix: "S" },
   turns: { prefix: "S" },
   files: { prefix: "S" },
   participants: { prefix: "P" },
+  assignments: { prefix: "S" },
+  pdfs: { prefix: "S" },
 } as const;
 
 researcherRoute("research-export", "research/export", ["POST"], async request => {
@@ -91,7 +93,8 @@ researcherRoute("research-export", "research/export", ["POST"], async request =>
   if (!kind || !ids?.length) return fail(400, "badRequest");
   const header = body?.header !== false;
   if (kind === "files") return { jsonBody: { files: (await readConversations(ids)).map(({ file, text }) => ({ name: file, text })) } };
-  const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv }[kind];
+  if (kind === "pdfs") return { jsonBody: { files: await readPdfs(ids) } };
+  const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv, assignments: assignmentsCsv }[kind];
   return { jsonBody: { csv: await build(ids, header) } };
 });
 

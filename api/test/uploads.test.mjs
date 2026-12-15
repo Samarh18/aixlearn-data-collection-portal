@@ -183,6 +183,19 @@ test("researchers download CSVs and files for chosen conversations, and download
   assert.equal(turns.filter(l => /,student,/.test(l)).length > 0 && turns.filter(l => /,model,/.test(l)).length > 0, true);
   assert.match(turns[1], /,1,student,1,\d+,.*,,$/);
 
+  const withPdf = (await call("GET", "/research/data", { cookie: r })).body.submissions.filter(s => s.pdf).map(s => s.sid);
+  assert.ok(withPdf.length >= 3, "the test has assignments with PDFs");
+  const list = (await ask("assignments", ids)).body.csv.split("\r\n");
+  assert.match(list[0], /^pdf_file_name,conversation_file_name,participant_id,short_code,submission_id,round,date,course_number,course_name,course_other,assignment_number,/);
+  assert.equal(list.length - 2, withPdf.length, "one row for each PDF");
+  assert.match(list[1], /^AIX-S\d{4}-P_[0-9a-f]{8}-.*-assignment\.pdf,AIX-S\d{4}-/);
+  assert.ok(list.some(l => /,7,/.test(l)), "the assignment number is in the list");
+  const one = (await ask("pdfs", [withPdf[0]])).body.files;
+  assert.equal(one.length, 1);
+  assert.match(one[0].name, /-assignment\.pdf$/);
+  assert.equal(Buffer.from(one[0].data, "base64").subarray(0, 4).toString(), "%PDF");
+  assert.deepEqual((await ask("pdfs", ids.filter(id => !withPdf.includes(id)).slice(0, 1))).body.files, [], "a conversation without a PDF gives nothing");
+
   const files = (await ask("files", ids)).body.files;
   assert.equal(files.length, ids.length);
   assert.ok(files.some(f => f.text === chat("two")));

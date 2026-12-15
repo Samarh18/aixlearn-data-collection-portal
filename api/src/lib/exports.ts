@@ -58,6 +58,30 @@ export async function conversationsCsv(ids: number[], header: boolean): Promise<
   return csvText(rows);
 }
 
+// One row for each assignment PDF: which file it is and whose, so the PDFs can be matched to students.
+export async function assignmentsCsv(ids: number[], header: boolean): Promise<string> {
+  const [n, list] = [await names(), (await loadSubmissions(undefined, ids)).filter(s => s.pdf)];
+  const rows: Cell[][] = header ? [[
+    "pdf_file_name", "conversation_file_name", "participant_id", "short_code", "submission_id", "round", "date", "course_number", "course_name",
+    "course_other", "assignment_number", "submitted_with_partner", "partner_short_codes",
+  ]] : [];
+  for (const s of list) {
+    rows.push([
+      s.pdf!.name, s.file, s.code, s.short, s.sid, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
+      s.assignmentNo ?? "", s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"),
+    ]);
+  }
+  return csvText(rows);
+}
+
+// The assignment PDFs themselves, as the students uploaded them (base64, one name each).
+export async function readPdfs(ids: number[]) {
+  const list = (await loadSubmissions(undefined, ids)).filter(s => s.pdf);
+  const paths = (await db().query("SELECT submission_id, blob_path FROM assignment_files WHERE submission_id = ANY($1)", [list.map(s => Number(s.sid.slice(1)))])).rows;
+  const path = new Map(paths.map(p => [sidOf(p.submission_id), p.blob_path as string]));
+  return Promise.all(list.map(async s => ({ name: s.pdf!.name, data: (await getFile(path.get(s.sid)!)).toString("base64") })));
+}
+
 // The text of each stored file, exactly as the checker read it (so Hebrew and Arabic come out right).
 export async function readConversations(ids: number[]) {
   const list = await loadSubmissions(undefined, ids);
