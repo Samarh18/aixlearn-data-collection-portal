@@ -19,12 +19,14 @@ for (const [name, value] of [["LIVE", "true"], ["ADMINS", "[]"], ["DEMO_CODE", '
   text = text.replace(line, `const ${name}=${value};`);
 }
 writeFileSync(config, text);
+// Files are fetched from the site root, so the page also works when opened at /researcher/.
+const page = join(out, "index.html");
+writeFileSync(page, readFileSync(page, "utf8").replace(/(href|src)="(css|js|fonts)\//g, '$1="/$2/'));
 writeFileSync(join(out, "js/mock/participants.js"), "let participants=[];\n");
 
 writeFileSync(join(out, "staticwebapp.config.json"), JSON.stringify({
   routes: [
-    // The researcher sign-in is the same page, opened at /researcher (the script reads the address).
-    { route: "/researcher/", redirect: "/researcher", statusCode: 301 },
+    // The researcher sign-in is the same page, opened at /researcher (the script reads the address). /researcher/ is the same route to Azure.
     { route: "/researcher", rewrite: "/index.html" },
   ],
   globalHeaders: {
