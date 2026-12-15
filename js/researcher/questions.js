@@ -36,7 +36,7 @@ function qView(){
  </div>`;
  const grp=sc=>questions.map((x,i)=>x.scope===sc?card(x,i):"").join("");
  return `<div class="stack">
-  <div class="note">Year of study, faculty and GPA are asked in the profile, so the questionnaire does not repeat them. Every question has Hebrew, Arabic and English wording. Edits apply to new answers only. Retiring a question hides it from students and keeps every past answer. Core questions can't be retired because the form's logic depends on them; options with a lock can't be removed for the same reason.</div>
+  <div class="note">Every question has Hebrew, Arabic and English wording. Edits apply to new answers only. Retiring a question hides it from students and keeps every past answer. Core questions and locked options can't be removed because uploads, file names and the analysis depend on them. You can still reword them.</div>
   <div class="panel stack"><h3>Add a question</h3>
    <div class="grid3">
     <label class="f"><span class="lt">Where it's asked</span><select id="nq-scope"><option value="Profile">Profile (asked once)</option><option value="Each upload">With every conversation</option><option value="Survey">General questionnaire (asked once)</option></select></label>

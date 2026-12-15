@@ -31,7 +31,8 @@ function hiProfile(chosen){
  return `<div class="stack">
   <div class="panel stack"><div><h3 class="mono" title="${esc(chosen.code||"")}">${esc(chosen.short||chosen.pid)}</h3>
    <p class="muted vsub mono" style="overflow-wrap:anywhere">${esc(chosen.code||chosen.pid)}</p></div>
-   <p class="muted">${esc(chosen.faculty)}${chosen.facultyOther?": "+esc(chosen.facultyOther):""} · ${esc(chosen.year)}${chosen.yearOther?": "+esc(chosen.yearOther):""} · GPA ${esc(chosen.gpa)} · Took part in research before: ${esc(chosen.prev||"—")} · Joined ${esc(r?anRoundName(r):chosen.joined||"—")} · Grades consent: ${chosen.consentGrades?"yes":"no"} · Recontact: ${chosen.recontact?"yes":"no"}</p></div>
+   <h4>Profile</h4>
+   <div class="tablewrap"><table><thead><tr><th>Faculty</th><th>Year</th><th>GPA</th><th>Took part in research before</th><th>Joined</th><th>Grades consent</th><th>Recontact</th></tr></thead><tbody><tr><td>${esc(chosen.faculty)}${chosen.facultyOther?": "+esc(chosen.facultyOther):""}</td><td>${esc(chosen.year)}${chosen.yearOther?": "+esc(chosen.yearOther):""}</td><td>${esc(chosen.gpa)}</td><td>${esc(chosen.prev||"—")}</td><td>${esc(r?anRoundName(r):chosen.joined||"—")}</td><td>${chosen.consentGrades?"Yes":"No"}</td><td>${chosen.recontact?"Yes":"No"}</td></tr></tbody></table></div></div>
   ${hiSurvey(chosen)}
   ${subs.length?`<div class="stats">
    ${tile("Conversations",subs.length,`Median participant: ${med(a=>a.length)}`)}
