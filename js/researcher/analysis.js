@@ -43,10 +43,8 @@ function anQuestions(list){
  }).join("");
  return panels?`<h3>Questions asked with each conversation</h3><div class="vgrid">${panels}</div>`:"";
 }
-// Who the students are: the profile answers (and any profile questions you added) of the participants
-// who have a conversation in this group, each counted once.
-function anProfile(list){
- const people=[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(Boolean);
+// Who the students are: the profile answers (and any profile questions you added) of everyone who signed up.
+function anProfile(people){
  if(!people.length)return "";
  const n=people.length,pct=c=>Math.round(c/n*100)+"%";
  const q=id=>questions.find(x=>x.id===id);
@@ -58,7 +56,7 @@ function anProfile(list){
  const yesNo=(title,f)=>anPanel(title,`n = ${vzNum(n)} participants`,vzBars([["Yes",people.filter(f).length],["No",people.filter(p=>!f(p)).length]].map(([l,c])=>[l,c,pct(c)])));
  const gpa=people.map(p=>p.gpa).filter(v=>typeof v==="number");
  const added=questions.filter(x=>!x.core&&x.scope==="Profile"&&x.type==="choice").map(x=>choice(x.id,p=>(p.custom||{})[x.id],p=>(p.custom||{})[x.id+"_other"])).join("");
- return `<h3>Participant profile</h3><div class="vgrid">
+ return `<h3>Profile answers</h3><div class="vgrid">
   ${choice("q_faculty",p=>p.faculty,p=>p.facultyOther,"Faculty")}
   ${choice("q_year",p=>p.year,p=>p.yearOther,"Year of study")}
   ${anPanel("Grade average (GPA)",anSummary(gpa),vzHist(gpa,{fixed:{step:10,count:10}}))}
@@ -67,9 +65,9 @@ function anProfile(list){
   ${yesNo("Agreed to be contacted again",p=>p.recontact)}
   ${added}</div>`;
 }
-// The general questionnaire, for the participants who have a conversation in this group (each counted once).
-function anSurvey(list){
- const people=[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(p=>p&&p.survey);
+// The general questionnaire, for everyone who has answered it.
+function anSurvey(all){
+ const people=all.filter(p=>p.survey);
  const panels=questions.filter(x=>x.scope==="Survey"&&(x.type==="choice"||x.type==="multi")).map(x=>{
   const given=people.map(p=>p.survey[x.id]).filter(v=>v!==undefined&&v!==""&&!(Array.isArray(v)&&!v.length));
   if(!given.length)return "";
@@ -80,9 +78,15 @@ function anSurvey(list){
  }).join("");
  return panels?`<h3>General questionnaire</h3><div class="vgrid">${panels}</div>`:"";
 }
+// Everyone who signed up (the round filter applies), whether or not they have uploaded anything.
+function anParticipants(){
+ const people=participants.filter(p=>!an.round||p.joined===an.round);
+ if(!people.length)return `<h3>Participants</h3><div class="panel"><p class="muted">${participants.length?"No participants joined in this round.":"No participants yet. They appear here once students sign up."}</p></div>`;
+ return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} signed up${an.round?" in this round":""}, whether or not they have uploaded anything. Only the round filter applies here.</p>${anProfile(people)}${anSurvey(people)}`;
+}
 function anBody(){
- const list=anPick();
- if(!list.length)return `<div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div>`;
+ const list=anPick(),ps=anParticipants();
+ if(!list.length)return `<div class="stack">${ps}<h3>Conversations</h3><div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div></div>`;
  const byPerson=new Map();list.forEach(s=>{const p=byPerson.get(s.pid)||{turns:0,words:0,sw:0,mw:0};p.turns+=s.turns;p.words+=s.studentWords+s.modelWords;p.sw+=s.studentWords;p.mw+=s.modelWords;byPerson.set(s.pid,p)});
  const people=[...byPerson.values()],totalWords=vzSum(list.map(s=>s.studentWords+s.modelWords));
  const turnsC=list.map(s=>s.turns),wordsC=list.map(s=>s.studentWords+s.modelWords);
@@ -96,6 +100,8 @@ function anBody(){
  const warn=anTop(anCount(list.flatMap(s=>s.warnings||[])),10);
 
  return `<div class="stack">
+  ${ps}
+  <h3>Conversations</h3>
   <div class="stats">
    <div class="stat"><div class="k">Conversations</div><div class="v">${vzNum(list.length)}</div></div>
    <div class="stat"><div class="k">Participants</div><div class="v">${vzNum(people.length)}</div></div>
@@ -119,14 +125,12 @@ function anBody(){
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
   </div>
-  ${anProfile(list)}
   ${anQuestions(list)}
-  ${anSurvey(list)}
  </div>`;
 }
 
 function analysisView(){
- return `<div class="stack viz"><p class="muted">Choose a group with the filters. Everything below describes only that group.</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
+ return `<div class="stack viz"><p class="muted">Choose a group with the filters. The conversation charts describe only that group; the participant charts cover everyone who signed up (only the round filter applies).</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
 }
 function bindAnalysis(){
  document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary()});
