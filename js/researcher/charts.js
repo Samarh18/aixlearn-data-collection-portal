@@ -15,10 +15,11 @@ const vzLegend=items=>`<div class="vlegend">${items.map(([c,l])=>`<span><i style
 
 // Horizontal bars, one per row: [label, value, share]. The label sits above its bar; on the same line, at the end,
 // are the share (when given) and the count in brackets, e.g. "50% (4)".
-function vzBars(rows,{unit=""}={}){
+// With {avg:true,max:5} the rows are averages on a fixed scale: the value is shown as it is, with the note in brackets.
+function vzBars(rows,{unit="",avg=false,max:fixedMax=0}={}){
  if(!rows.length)return `<p class="muted">Nothing to show.</p>`;
- const max=Math.max(1,...rows.map(r=>r[1]));
- return `<div class="vbars">${rows.map(([l,n,share])=>`<div class="vrow one" ${vzTip(l,vzNum(n)+unit+(share?" · "+share:""))}><div class="vtop"><span class="lbl" title="${esc(l)}">${esc(l)}</span><span class="n">${share?`<b>${esc(share)}</b> <span class="cnt">(${vzNum(n)})</span>`:vzNum(n)}</span></div><div class="track"><div class="vfill" style="width:${n/max*100}%"></div></div></div>`).join("")}</div>`;
+ const max=fixedMax||Math.max(1,...rows.map(r=>r[1]));
+ return `<div class="vbars">${rows.map(([l,n,share])=>`<div class="vrow one" ${vzTip(l,vzNum(n)+unit+(share?" · "+share:""))}><div class="vtop"><span class="lbl" title="${esc(l)}">${esc(l)}</span><span class="n">${avg?`<b>${vzNum(n)}</b>${share?` <span class="cnt">(${esc(share)})</span>`:""}`:share?`<b>${esc(share)}</b> <span class="cnt">(${vzNum(n)})</span>`:vzNum(n)}</span></div><div class="track"><div class="vfill" style="width:${n/max*100}%"></div></div></div>`).join("")}</div>`;
 }
 
 // Two bars per row for two series that share one scale. series: [[name,color],[name,color]]; rows: [label,a,b].

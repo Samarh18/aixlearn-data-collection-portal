@@ -10,8 +10,8 @@ import pg from "pg";
 const { checkText, decodeText } = createRequire(import.meta.url)("../dist/lib/transcript.js");
 
 export const WAVE = {
-  feb: { round: "FEB26", source: "qualtrics-feb", consent: "qualtrics-feb-2026", folder: "feb_2026", name: { en: "Qualtrics February 2026", he: "Qualtrics פברואר 2026", ar: "Qualtrics فبراير 2026" } },
-  july: { round: "JUL26", source: "qualtrics-july", consent: "qualtrics-july-2026", folder: "july_2026", name: { en: "Qualtrics July 2026", he: "Qualtrics יולי 2026", ar: "Qualtrics يوليو 2026" } },
+  feb: { round: "FEB26", source: "qualtrics-feb", consent: "qualtrics-feb-2026", folder: "feb_2026", name: { en: "Qualtrics February 2026 (pre-portal)", he: "Qualtrics פברואר 2026 (לפני הפורטל)", ar: "Qualtrics فبراير 2026 (قبل البوابة)" } },
+  july: { round: "JUL26", source: "qualtrics-july", consent: "qualtrics-july-2026", folder: "july_2026", name: { en: "Qualtrics July 2026 (pre-portal)", he: "Qualtrics יולי 2026 (לפני הפורטל)", ar: "Qualtrics يوليو 2026 (قبل البوابة)" } },
   moodle: { round: "MOODLE26", source: "moodle", consent: "moodle-2026", name: { en: "Moodle pre-portal", he: "Moodle (לפני הפורטל)", ar: "Moodle (قبل البوابة)" } },
 };
 export const ANY_TURNS = { minStudent: 0, minModel: 0 };      // the portal's minimum number of turns does not apply to earlier waves

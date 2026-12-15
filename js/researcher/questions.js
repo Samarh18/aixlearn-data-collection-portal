@@ -19,6 +19,9 @@ async function qSync(x){
 }
 const qMovable=(x,i,dir)=>{for(let j=i+dir;j>=0&&j<questions.length;j+=dir)if(questions[j].scope===x.scope&&!questions[j].core)return j;return -1};
 const TYPE_LABEL={choice:"Multiple choice",multi:"Several answers",text:"Short text",number:"Number",course:"Course list",note:"Text only"};
+// One group of questions that can be folded away. How many there are is shown beside the heading.
+const qSection=(key,title,sub,scope,body)=>{const n=questions.filter(x=>x.scope===scope&&!x.retired&&x.type!=="note").length;
+ return `<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title} <span class="muted" style="font-weight:400">${sub} · ${n} question${n===1?"":"s"}</span></h3></summary>${body}</details>`};
 function qView(){
  const card=(x,i)=>`<div class="qcard ${x.retired?"retired":""}">
   <div class="qhead"><div class="row" style="gap:6px"><span class="chip neutral">${TYPE_LABEL[x.type]}</span>${x.core?'<span class="chip acc">Core question</span>':'<span class="chip ok">Added by you</span>'}${x.type==="note"?"":x.required?'<span class="chip neutral">Required</span>':'<span class="chip neutral">Optional</span>'}${x.retired?'<span class="chip err">Retired</span>':""}</div>
@@ -53,13 +56,14 @@ function qView(){
    <label class="check" id="nq-other-wrap"><input type="checkbox" id="nq-other"><span>Include an "Other" option with a text box</span></label>
    <div class="row"><button class="btn small" id="nq-add">Add question</button></div>
   </div>
-  <h3>Profile questions <span class="muted" style="font-weight:400">asked once</span></h3>${grp("Profile")}
-  <h3>Per-conversation questions <span class="muted" style="font-weight:400">asked with every file</span></h3>${grp("Each upload")}
-  <h3>General questionnaire <span class="muted" style="font-weight:400">asked once after registering; students can edit their answers later</span></h3>${grp("Survey")}
+  ${qSection("q-profile","Profile questions","asked once, at sign-up","Profile",grp("Profile"))}
+  ${qSection("q-survey","General questionnaire","asked once after registering; students can edit their answers later","Survey",grp("Survey"))}
+  ${qSection("q-upload","Per-conversation questions","asked with every file","Each upload",grp("Each upload"))}
  </div>`;
 }
 const nqRow=()=>`<div class="optrow"><input type="text" dir="rtl" class="nq-o" data-l="he" maxlength="60" aria-label="Option Hebrew"><input type="text" dir="rtl" class="nq-o" data-l="ar" maxlength="60" aria-label="Option Arabic"><input type="text" class="nq-o" data-l="en" maxlength="60" aria-label="Option English"><span></span></div>`;
 function bindQuestions(){
+ bindAnalysisSections();
  document.querySelectorAll("[data-q]").forEach(inp=>inp.onchange=()=>{const x=questions[inp.dataset.q];x.text[inp.dataset.l]=inp.value;qSync(x)});
  document.querySelectorAll("[data-o]").forEach(inp=>inp.onchange=()=>{const[i,j]=inp.dataset.o.split(".").map(Number);questions[i].opts[j][inp.dataset.l]=inp.value;qSync(questions[i])});
  document.querySelectorAll("[data-oadd]").forEach(b=>b.onclick=()=>{const x=questions[+b.dataset.oadd];const o={v:"opt_"+(++optSeq),he:"",ar:"",en:"",isNew:true};const oi=x.opts.findIndex(z=>z.v===OTHER);oi>=0?x.opts.splice(oi,0,o):x.opts.push(o);x.draft=LIVE;render()});

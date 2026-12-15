@@ -19,8 +19,8 @@ const lines = [
   // The earlier waves (closed, for the old conversations that are loaded separately) and the current round.
   // The current round's id stays DEV; its name and dates are changed here and in the dashboard.
   `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('MOODLE26', ${json({ en: "Moodle pre-portal", he: "Moodle (לפני הפורטל)", ar: "Moodle (قبل البوابة)" })}, NULL, NULL, false);`,
-  `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('FEB26', ${json({ en: "Qualtrics February 2026", he: "Qualtrics פברואר 2026", ar: "Qualtrics فبراير 2026" })}, NULL, NULL, false);`,
-  `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('JUL26', ${json({ en: "Qualtrics July 2026", he: "Qualtrics יולי 2026", ar: "Qualtrics يوليو 2026" })}, NULL, NULL, false);`,
+  `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('FEB26', ${json({ en: "Qualtrics February 2026 (pre-portal)", he: "Qualtrics פברואר 2026 (לפני הפורטל)", ar: "Qualtrics فبراير 2026 (قبل البوابة)" })}, NULL, NULL, false);`,
+  `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('JUL26', ${json({ en: "Qualtrics July 2026 (pre-portal)", he: "Qualtrics יולי 2026 (לפני הפורטל)", ar: "Qualtrics يوليو 2026 (قبل البوابة)" })}, NULL, NULL, false);`,
   `INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ('DEV', ${json({ en: "Spring 2027", he: "אביב 2027", ar: "ربيع 2027" })}, '2026-11-01', '2027-05-01', true);`,
   "INSERT INTO researchers (email) VALUES ('researcher.test@technion.ac.il');",
   ...questions.map((x, i) =>
