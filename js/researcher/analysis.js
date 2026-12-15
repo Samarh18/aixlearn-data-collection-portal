@@ -43,6 +43,30 @@ function anQuestions(list){
  }).join("");
  return panels?`<h3>Questions asked with each conversation</h3><div class="vgrid">${panels}</div>`:"";
 }
+// Who the students are: the profile answers (and any profile questions you added) of the participants
+// who have a conversation in this group, each counted once.
+function anProfile(list){
+ const people=[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(Boolean);
+ if(!people.length)return "";
+ const n=people.length,pct=c=>Math.round(c/n*100)+"%";
+ const q=id=>questions.find(x=>x.id===id);
+ const choice=(id,get,other,title)=>{const x=q(id);if(!x)return "";
+  const given=people.map(get).filter(v=>v!==undefined&&v!==null&&v!=="");
+  if(!given.length)return "";
+  const rows=otherRows(x.opts,given,other?people.filter(p=>get(p)==="Other").map(other):[],o=>o.en).map(([l,c])=>[l,c,pct(c)]);
+  return anPanel(title||esc(x.text.en),`n = ${vzNum(given.length)} participant${given.length===1?"":"s"}`,vzBars(rows))};
+ const yesNo=(title,f)=>anPanel(title,`n = ${vzNum(n)} participants`,vzBars([["Yes",people.filter(f).length],["No",people.filter(p=>!f(p)).length]].map(([l,c])=>[l,c,pct(c)])));
+ const gpa=people.map(p=>p.gpa).filter(v=>typeof v==="number");
+ const added=questions.filter(x=>!x.core&&x.scope==="Profile"&&x.type==="choice").map(x=>choice(x.id,p=>(p.custom||{})[x.id],p=>(p.custom||{})[x.id+"_other"])).join("");
+ return `<h3>Participant profile</h3><div class="vgrid">
+  ${choice("q_faculty",p=>p.faculty,p=>p.facultyOther,"Faculty")}
+  ${choice("q_year",p=>p.year,p=>p.yearOther,"Year of study")}
+  ${anPanel("Grade average (GPA)",anSummary(gpa),vzHist(gpa,{fixed:{step:10,count:10}}))}
+  ${choice("q_prev",p=>p.prev,null,"Took part in the study before")}
+  ${yesNo("Agreed to share grades",p=>p.consentGrades)}
+  ${yesNo("Agreed to be contacted again",p=>p.recontact)}
+  ${added}</div>`;
+}
 // The general questionnaire, for the participants who have a conversation in this group (each counted once).
 function anSurvey(list){
  const people=[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(p=>p&&p.survey);
@@ -95,6 +119,7 @@ function anBody(){
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
   </div>
+  ${anProfile(list)}
   ${anQuestions(list)}
   ${anSurvey(list)}
  </div>`;
