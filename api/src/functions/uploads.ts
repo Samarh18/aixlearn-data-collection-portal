@@ -125,12 +125,12 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
       const inserted = await client.query(
         `INSERT INTO submissions (participant_id, round_id, course_num, course_other, tool, tool_other, purpose, moed,
            moed_reason, moed_reason_other, joint, custom, turns, format, student_turns, model_turns, student_words,
-           model_words, student_labels, model_labels, warnings, text_sha256, blob_path)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING id`,
+           model_words, student_labels, model_labels, warnings, text_sha256, blob_path, assignment_no)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,$23,$24) RETURNING id`,
         [who.id, round.id, d.course === "Other" ? null : d.course, d.courseOther || null, d.tool, d.toolOther || null,
           d.purpose, d.moed || null, d.reason || null, d.reasonOther || null, d.partner ? d.partner === "Yes" : null,
           d.custom, r.turns.length, r.format, r.studentTurns, r.modelTurns, r.studentWords, r.modelWords,
-          r.delimiters.student, r.delimiters.model, r.warnings, conversation.fingerprint, textPath],
+          r.delimiters.student, r.delimiters.model, r.warnings, conversation.fingerprint, textPath, d.assignmentNo],
       );
       const submissionId = inserted.rows[0].id;
       if (pdf) {

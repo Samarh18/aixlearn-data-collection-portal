@@ -30,7 +30,7 @@ export async function loadSubmissions(participantId?: string, ids?: number[]) {
     return {
       sid, pid, code: r.code, short: code, course, courseText: r.course_other ?? "", tool: r.tool, toolOther: r.tool_other ?? "",
       purpose: r.purpose, moed: r.moed ?? "", reason: r.moed_reason ?? "", reasonOther: r.moed_reason_other ?? "",
-      partner: r.joint === null ? "" : r.joint ? "Yes" : "No", date: r.day, round: r.round_id, custom: r.custom,
+      partner: r.joint === null ? "" : r.joint ? "Yes" : "No", assignmentNo: (r.assignment_no ?? null) as number | null, date: r.day, round: r.round_id, custom: r.custom,
       source: r.source as string, task: (r.task ?? "") as string, prePortal: r.source !== "portal",
       ok: true, error: "", turns: r.turns, studentTurns: r.student_turns, modelTurns: r.model_turns,
       studentWords: r.student_words, modelWords: r.model_words, warnings: r.warnings,

@@ -119,14 +119,18 @@ test("the form's answers are re-checked", async () => {
   assert.deepEqual(bad.body.fields.sort(), ["course", "partnerEmails", "tool"]);
   assert.equal((await upload(a, exam, "no markers at all")).body.error, "vMarkers");
   assert.equal((await upload(a, assignment, chat("blank"), pdf(""))).body.error, "vPdfBlank");
+  for (const no of [0, 1000, "abc", 2.5]) {
+    assert.deepEqual((await upload(a, { ...assignment, assignmentNo: no }, chat("badno"), pdf(SHEET))).body.fields, ["assignmentNo"], `assignment number ${no}`);
+  }
   assert.equal((await storedFiles()).length, 1, "nothing is kept from a refused upload");
 });
 
 test("one extra ticket for each different assignment file", async () => {
   await upload(a, { ...assignment, partner: "Yes", partnerEmails: [B, OUTSIDE] }, chat("two"), pdf(SHEET));
   assert.equal(await tickets(a), 3);
-  await upload(a, assignment, chat("three"), pdf(SHEET));
+  await upload(a, { ...assignment, assignmentNo: 7 }, chat("three"), pdf(SHEET));
   assert.equal(await tickets(a), 4, "same file again: only the conversation counts");
+  assert.equal(psql("SELECT string_agg(assignment_no::text, ',') FROM submissions WHERE assignment_no IS NOT NULL"), "7", "the optional assignment number is kept");
   await upload(a, assignment, chat("four"), pdf(`${SHEET}\n% saved again`));
   assert.equal(await tickets(a), 5, "same text in a re-saved file: no extra ticket");
   await upload(b, assignment, chat("five"), pdf(SHEET));
@@ -168,6 +172,8 @@ test("researchers download CSVs and files for chosen conversations, and download
   const conv = (await ask("conversations", ids)).body.csv.split("\r\n");
   assert.match(conv[0], /^participant_id,short_code,submission_id,file_name,source,moodle_task,round,date,course_number,course_name,/);
   assert.equal(conv[0].includes("format"), false);
+  assert.ok(conv[0].includes(",assignment_number,"));
+  assert.ok(conv.slice(1).some(l => l.includes(",7,")), "the assignment number is in the file");
   assert.equal(conv.length - 2, ids.length, "one row each, then the empty end");
   assert.match(conv[1], /^P_[0-9a-f]{64},P_[0-9a-f]{8},S\d{4},AIX-S\d{4}-P_[0-9a-f]{8}-/);
   assert.equal((await ask("conversations", ids, false)).body.csv.split("\r\n").length - 1, ids.length, "no header when joining chunks");

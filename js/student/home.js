@@ -64,7 +64,9 @@ async function serverCheck(kind,f){
  if(r.status===401||r.status===403){signedOut();return null}
  return $("#up-file")?r:null;
 }
-function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=pu.value!=="Assignment";if($("#up-sample-pdf"))$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
+function syncCond(){const pu=$("#up-purpose");if(!pu)return;const ex=pu.value==="Exam prep";$("#up-pdf-wrap").hidden=pu.value!=="Assignment";if($("#up-sample-pdf"))$("#up-sample-pdf").hidden=pu.value!=="Assignment";const as=pu.value==="Assignment";$("#up-partner-wrap").hidden=!as;$("#up-asgn-wrap").hidden=!as;$("#up-partner-email-wrap").hidden=!(as&&$("#up-partner").value==="Yes");$("#up-moed-wrap").hidden=!ex;$("#up-reason-wrap").hidden=!(ex&&$("#up-moed").value==="Moed B")}
+// The assignment's number: optional, a list from 1 to 20 and a way to type any other number.
+const asgnField=d=>`<label class="f" id="up-asgn-wrap" ${d.purpose==="Assignment"?"":"hidden"}><span class="lt">${esc(t("asgnNo"))}</span><span class="ctl"><select id="up-asgn" data-other="up-asgn-other"><option value="">${esc(t("asgnNone"))}</option>${Array.from({length:20},(_,i)=>`<option value="${i+1}" ${String(d.asgn)===String(i+1)?"selected":""}>${i+1}</option>`).join("")}<option value="${OTHER}" ${d.asgn===OTHER?"selected":""}>${esc(t("asgnOther"))}</option></select><input type="text" id="up-asgn-other" class="other-input" dir="ltr" inputmode="numeric" maxlength="3" placeholder="${esc(t("asgnEnter"))}" aria-label="${esc(t("asgnNo"))}" value="${esc(d.asgnOther||"")}" ${d.asgn===OTHER?"":"hidden"}></span><span class="hint">${esc(t("asgnHint"))}</span></label>`;
 function homeView(){
  const mine=submissions.filter(s=>s.pid===S.me.pid);
  const n=ticketTotal(S.me.pid);
@@ -92,6 +94,7 @@ function homeView(){
     <label class="f" id="up-reason-wrap" ${moedB?"":"hidden"}><span class="lt">${esc(q("q_reason"))}${STAR}</span><span class="ctl">${selO("up-reason","q_reason",d.reason,d.reasonOther)}</span><span class="hint"></span></label>
     <label class="f" id="up-partner-wrap" ${d.purpose==="Assignment"?"":"hidden"}><span class="lt">${esc(q("q_partner"))}${STAR}</span><span class="ctl"><select id="up-partner">${optsQ("q_partner",d.partner)}</select></span><span class="hint">${esc(t("partnerHint"))}</span></label>
     ${partnerFields(d.purpose==="Assignment"&&d.partner==="Yes",d.partnerEmails)}
+    ${asgnField(d)}
     ${customFields("Each upload",d.custom||{})}
     ${pdfSection(d.purpose==="Assignment")}
     ${fileSection()}
@@ -125,7 +128,8 @@ function homeView(){
 function bindUploadForm(){
  const save=()=>{const pu=$("#up-purpose").value,ex=pu==="Exam prep",mo=ex?$("#up-moed").value:"";
   const co=$("#up-course").dataset.value;const pa=pu==="Assignment"?$("#up-partner").value:"";
-  S.uploadDraft={partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
+  const ag=pu==="Assignment"?$("#up-asgn").value:"",ao=ag===OTHER?$("#up-asgn-other").value.trim():"";
+  S.uploadDraft={asgn:ag,asgnOther:ao,assignmentNo:ag===OTHER?(/^\d{1,3}$/.test(ao)&&+ao>=1?+ao:null):ag?+ag:null,partner:pa,partnerEmails:pa==="Yes"?partnerValues():[],course:co,courseOther:co===OTHER?$("#up-course-other").value.trim():"",tool:$("#up-tool").value,toolOther:otherVal("up-tool"),purpose:pu,purposeOther:otherVal("up-purpose"),moed:mo,reason:mo==="Moed B"?$("#up-reason").value:"",reasonOther:mo==="Moed B"?otherVal("up-reason"):""}};
  bindCoursePicker();bindPartners();
  $("#up-purpose").addEventListener("change",()=>{if($("#up-purpose").value!=="Assignment"){pendingPdf=null;showPdf();$("#up-pdf-err").hidden=true}syncCond()});$("#up-moed").addEventListener("change",syncCond);$("#up-partner").addEventListener("change",syncCond);
  $("#up-file").onchange=async e=>{const f=e.target.files[0];if(!f)return;e.target.value="";
@@ -164,6 +168,7 @@ function bindUploadForm(){
   if(d.purpose==="Assignment"){need(d.partner,$("#up-partner"),t("mPartner"));
    if(d.partner==="Yes"){const me=S.me.email.toLowerCase();document.querySelectorAll(".partner-email").forEach((el,i)=>{const v=d.partnerEmails[i];
     need(v!==me,el,t("mPartnerSelf"));if(v!==me)need(isTechnion(v),el,t("mPartnerEmail"));need(!v||d.partnerEmails.indexOf(v)===i,el,t("mPartnerDup"))})}}
+  if(d.purpose==="Assignment"&&d.asgn===OTHER)need(d.assignmentNo!==null,$("#up-asgn-other"),t("mAsgn"));
   if(ex)need(d.moed,$("#up-moed"),t("mMoed"));
   if(d.moed==="Moed B"){need(d.reason,$("#up-reason"),t("mReason"));need(!otherMissing("up-reason"),$("#up-reason-other"),t("mOther"))}
   const cust=readCustom("Each upload",need);d.custom=cust;
@@ -173,7 +178,7 @@ function bindUploadForm(){
   if(LIVE)return busy($("#up-submit"),()=>submitLive(d));
   let v=validate(pendingFile.name,pendingFile.text);if(v.ok&&isDuplicate(pendingFile.text))v={ok:false,key:"vDup"};const num=d.course===OTHER?"other":d.course;
   if(!v.ok){S.lastResult={ok:false,key:v.key,params:v.params};render();return}
-  const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size,id:pendingPdf.id};
+  const s={sid:"S"+String(submissions.length+1).padStart(4,"0"),pid:S.me.pid,course:num,courseText:d.course===OTHER?d.courseOther:"",tool:d.tool,toolOther:d.toolOther,moed:d.moed,reason:d.reason,reasonOther:d.reasonOther,purpose:d.purpose,purposeOther:d.purposeOther,partner:d.partner,partnerEmails:d.partnerEmails,assignmentNo:d.purpose==="Assignment"?d.assignmentNo:null,date:"2027-02-14",ok:true,error:"",turns:v.turns,text:pendingFile.text,round:"R1",custom:cust};s.file=fname(s);if(d.purpose==="Assignment"&&pendingPdf)s.pdf={name:pdfName(s),size:pendingPdf.size,id:pendingPdf.id};
   submissions.push(s);S.lastResult={ok:true,turns:v.turns,tickets:ticketsFor(s),pdf:earnsPdf(s)};S.lastDetails={draft:{...d},pdf:s.pdf?pendingPdf:null};S.reused=false;S.uploadDraft={};pendingFile=null;pendingPdf=null;render()};
 }
 async function submitLive(d){

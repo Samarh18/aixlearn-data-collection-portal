@@ -43,14 +43,14 @@ export async function conversationsCsv(ids: number[], header: boolean): Promise<
   const rows: Cell[][] = header ? [[
     "participant_id", "short_code", "submission_id", "file_name", "source", "moodle_task", "round", "date", "course_number", "course_name", "course_other",
     "ai_tool", "ai_tool_other", "purpose", "exam_sitting", "exam_sitting_reason", "exam_sitting_reason_other",
-    "submitted_with_partner", "partner_participant_ids", "partners_not_registered", "has_assignment_pdf",
+    "assignment_number", "submitted_with_partner", "partner_participant_ids", "partners_not_registered", "has_assignment_pdf",
     "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", ...headers(custom),
   ]] : [];
   for (const s of list) {
     rows.push([
       s.code, s.short, s.sid, s.file, s.source, s.task, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
       s.tool, s.toolOther, s.purpose, s.purpose === "Exam prep" ? s.moed : "", s.reason, s.reasonOther,
-      s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
+      s.assignmentNo ?? "", s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
       s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "),
       ...cells(s.custom, custom),
     ]);

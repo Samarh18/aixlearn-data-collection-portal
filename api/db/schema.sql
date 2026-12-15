@@ -93,6 +93,7 @@ CREATE TABLE submissions (
   moed_reason       text,
   moed_reason_other text CHECK (char_length(moed_reason_other) <= 40),
   joint             boolean,
+  assignment_no     integer CHECK (assignment_no BETWEEN 1 AND 999),   -- optional, assignments only
   custom            jsonb NOT NULL DEFAULT '{}',
   turns             integer NOT NULL CHECK (turns > 0),
   -- What the file checker found, for the researchers' analysis.
@@ -113,6 +114,7 @@ CREATE TABLE submissions (
   -- The portal's own rules are kept for portal uploads; earlier-wave files can be missing some answers.
   CONSTRAINT submissions_course_rule CHECK (source <> 'portal' OR (course_num IS NULL) <> (course_other IS NULL)),
   CONSTRAINT submissions_moed_rule CHECK (source <> 'portal' OR (purpose = 'Exam prep') = (moed IS NOT NULL)),
+  CONSTRAINT submissions_assignment_no_rule CHECK (assignment_no IS NULL OR purpose = 'Assignment'),
   CONSTRAINT submissions_joint_rule CHECK (source <> 'portal' OR (purpose = 'Assignment') = (joint IS NOT NULL)),
   CONSTRAINT submissions_course_both CHECK (course_num IS NULL OR course_other IS NULL)
 );
