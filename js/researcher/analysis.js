@@ -26,6 +26,9 @@ function anFilters(){
 
 const anTop=(counts,n)=>[...counts.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(b[0])).slice(0,n);
 const anCount=items=>{const m=new Map();items.forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
+// A section that can be folded away with its heading; it stays folded when the filters change.
+const anOpen={};
+const anSection=(key,title,body)=>`<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title}</h3></summary>${body}</details>`;
 const anPanel=(title,sub,body)=>`<div class="panel stack"><div><h3>${title}</h3>${sub?`<p class="muted vsub">${sub}</p>`:""}</div>${body}</div>`;
 const anSummary=a=>a.length?`n = ${vzNum(a.length)} · mean ${vzNum(vzAvg(a))} · median ${vzNum(vzMed(a))}`:"";
 
@@ -41,7 +44,7 @@ function anQuestions(list){
   const mean=scale?given.reduce((a,v)=>a+Number(v),0)/given.length:null;
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(given.length)}${mean===null?"":` · average ${vzNum(mean)} (1 = lowest, ${x.opts.length} = highest)`}`,vzBars(rows));
  }).join("");
- return panels?`<h3>Questions asked with each conversation</h3><div class="vgrid">${panels}</div>`:"";
+ return panels?anSection("perconv","Questions asked with each conversation",`<div class="vgrid">${panels}</div>`):"";
 }
 // Who the students are: the profile answers (and any profile questions you added) of everyone who signed up.
 function anProfile(people){
@@ -56,14 +59,14 @@ function anProfile(people){
  const yesNo=(title,f)=>anPanel(title,`n = ${vzNum(n)} participants`,vzBars([["Yes",people.filter(f).length],["No",people.filter(p=>!f(p)).length]].map(([l,c])=>[l,c,pct(c)])));
  const gpa=people.map(p=>p.gpa).filter(v=>typeof v==="number");
  const added=questions.filter(x=>!x.core&&x.scope==="Profile"&&x.type==="choice").map(x=>choice(x.id,p=>(p.custom||{})[x.id],p=>(p.custom||{})[x.id+"_other"])).join("");
- return `<h3>Profile answers</h3><div class="vgrid">
+ return anSection("profile","Profile answers",`<div class="vgrid">
   ${choice("q_faculty",p=>p.faculty,p=>p.facultyOther,"Faculty")}
   ${choice("q_year",p=>p.year,p=>p.yearOther,"Year of study")}
   ${anPanel("Grade average (GPA)",anSummary(gpa),vzHist(gpa,{fixed:{step:10,count:10}}))}
   ${choice("q_prev",p=>p.prev,null,"Took part in the study before")}
   ${yesNo("Agreed to share grades",p=>p.consentGrades)}
   ${yesNo("Agreed to be contacted again",p=>p.recontact)}
-  ${added}</div>`;
+  ${added}</div>`);
 }
 // The general questionnaire, for everyone who has answered it.
 function anSurvey(all){
@@ -76,7 +79,7 @@ function anSurvey(all){
   const rows=otherRows(x.opts,given.flat(),typed,o=>o.en).map(([l,c])=>[l,c,Math.round(c/n*100)+"%"]);
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(n)} participant${n===1?"":"s"}${x.type==="multi"?" · several answers allowed, so the percentages add up to more than 100":""}`,vzBars(rows));
  }).join("");
- return panels?`<h3>General questionnaire</h3><div class="vgrid">${panels}</div>`:"";
+ return panels?anSection("survey","General questionnaire",`<div class="vgrid">${panels}</div>`):"";
 }
 // Everyone who signed up (the round filter applies), whether or not they have uploaded anything.
 function anParticipants(){
@@ -86,7 +89,7 @@ function anParticipants(){
 }
 function anBody(){
  const list=anPick(),ps=anParticipants();
- if(!list.length)return `<div class="stack">${ps}<h3>Conversations</h3><div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div></div>`;
+ if(!list.length)return `<div class="stack">${ps}${anSection("conv","Conversations",`<div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div>`)}</div>`;
  const byPerson=new Map();list.forEach(s=>{const p=byPerson.get(s.pid)||{turns:0,words:0,sw:0,mw:0};p.turns+=s.turns;p.words+=s.studentWords+s.modelWords;p.sw+=s.studentWords;p.mw+=s.modelWords;byPerson.set(s.pid,p)});
  const people=[...byPerson.values()],totalWords=vzSum(list.map(s=>s.studentWords+s.modelWords));
  const turnsC=list.map(s=>s.turns),wordsC=list.map(s=>s.studentWords+s.modelWords);
@@ -95,13 +98,14 @@ function anBody(){
  const tools=[...new Set(list.map(toolKey))].map(t=>{const x=list.filter(s=>toolKey(s)===t);return[`${toolLabel(t)} (n=${x.length})`,vzAvg(x.map(s=>s.studentTurns)),vzAvg(x.map(s=>s.modelTurns)),x.length]}).sort((a,b)=>b[3]-a[3]);
  const courseGroups=[...new Set(list.map(courseKey))].map(c=>{const x=list.filter(s=>courseKey(s)===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).filter(g=>g.people>=AN_MIN_COURSE_PARTICIPANTS).sort((a,b)=>b.n-a.n).slice(0,AN_TOP_COURSES);
  const hidden=new Set(list.map(courseKey)).size-courseGroups.length;
- const purposeRows=[["Exam prep · Moed A",s=>s.purpose==="Exam prep"&&s.moed==="Moed A"],["Exam prep · Moed B",s=>s.purpose==="Exam prep"&&s.moed==="Moed B"],["Assignment",s=>s.purpose==="Assignment"]].map(([l,f])=>[l,list.filter(f).length]).filter(r=>r[1]);
+ const purposeRows0=[["Exam prep · Moed A",s=>s.purpose==="Exam prep"&&s.moed==="Moed A"],["Exam prep · Moed B",s=>s.purpose==="Exam prep"&&s.moed==="Moed B"],["Assignment",s=>s.purpose==="Assignment"]].map(([l,f])=>[l,list.filter(f).length]).filter(r=>r[1]);
+ const purposeRows=purposeRows0.map(r=>[r[0],r[1],Math.round(r[1]/list.length*100)+"%"]);
  const labels=k=>anTop(anCount(list.flatMap(s=>s[k]||[])),10);
  const warn=anTop(anCount(list.flatMap(s=>s.warnings||[])),10);
 
  return `<div class="stack">
   ${ps}
-  <h3>Conversations</h3>
+  ${anSection("conv","Conversations",`<div class="stack">
   <div class="stats">
    <div class="stat"><div class="k">Conversations</div><div class="v">${vzNum(list.length)}</div></div>
    <div class="stat"><div class="k">Participants</div><div class="v">${vzNum(people.length)}</div></div>
@@ -124,7 +128,7 @@ function anBody(){
    ${anPanel("Speaker labels, student","The 10 most used labels for the student's turns.",vzBars(labels("studentLabels")))}
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
-  </div>
+  </div></div>`)}
   ${anQuestions(list)}
  </div>`;
 }
@@ -132,8 +136,10 @@ function anBody(){
 function analysisView(){
  return `<div class="stack viz"><p class="muted">Choose a group with the filters. The conversation charts describe only that group; the participant charts cover everyone who signed up (only the round filter applies).</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
 }
+const bindAnalysisSections=()=>document.querySelectorAll("details[data-sec]").forEach(d=>d.ontoggle=()=>{anOpen[d.dataset.sec]=d.open});
 function bindAnalysis(){
- document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary()});
+ document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary();bindAnalysisSections()});
  $("#an-clear").onclick=()=>{an={round:"",course:"",tool:"",purpose:"",moed:"",from:"",to:""};render()};
+ bindAnalysisSections();
  bindDownloads();
 }
