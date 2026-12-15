@@ -85,14 +85,16 @@ export async function store(rows, { databaseUrl, storageConnection }) {
         }
         ids.set(p, id);
       }
-      const res = r.res, asCourse = r.courseNumber && courseNums.has(r.courseNumber);
+      // The earlier waves wrote 6-digit numbers (234114); the portal's list uses 8 digits (02340114).
+      const number = /^\d{6}$/.test(r.courseNumber ?? "") ? `0${r.courseNumber.slice(0, 3)}0${r.courseNumber.slice(3)}` : r.courseNumber;
+      const res = r.res, asCourse = number && courseNums.has(number);
       await client.query(
         `INSERT INTO submissions (participant_id, round_id, course_num, course_other, tool, tool_other, purpose, moed, turns, format,
            student_turns, model_turns, student_words, model_words, student_labels, model_labels, warnings, text_sha256, blob_path,
            created_at, source, task)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,
            CASE WHEN $21 = 'moodle' THEN NULL ELSE coalesce(($20::text)::timestamp AT TIME ZONE 'Asia/Jerusalem', now()) END, $21,$22)`,
-        [ids.get(p), r.round, asCourse ? r.courseNumber : null, asCourse ? null : r.course_other, r.tool, r.tool_other, r.purpose, r.moed,
+        [ids.get(p), r.round, asCourse ? number : null, asCourse ? null : r.course_other, r.tool, r.tool_other, r.purpose, r.moed,
           res.turns, res.format, res.studentTurns, res.modelTurns, res.studentWords, res.modelWords, res.studentLabels, res.modelLabels,
           res.warnings, Buffer.from(r.hex, "hex"), paths.get(r), r.date, r.source, r.task]);
     }

@@ -1,15 +1,24 @@
 // Courses & rounds tab.
 
+let courseQ={q:"",fac:""};
+// Same matching as the students' search (the short 6-digit number works too), plus the faculty filter.
+const courseRows=()=>{const words=courseQ.q.toLowerCase().split(/\s+/).filter(Boolean);
+ return courses.filter(c=>(!courseQ.fac||c.fac===courseQ.fac)&&words.every(w=>`${c.num} ${courseSix(c.num)} ${c.name} ${c.he} ${c.fac} ${c.facHe}`.toLowerCase().includes(w)))};
+const courseRowsHtml=()=>{const r=courseRows();
+ return r.length?r.map(c=>`<tr><td class="mono">${c.num}</td><td dir="rtl">${esc(c.he)}</td><td>${esc(c.name)}</td><td>${esc(c.fac)}</td></tr>`).join(""):`<tr><td colspan="4" class="muted">No matching course.</td></tr>`};
+const courseFaculties=()=>[...new Map(courses.map(c=>[c.fac,c.facHe])).entries()].sort((a,b)=>a[0].localeCompare(b[0]));
 function courseView(){
- const nIn=courses.filter(c=>c.target).length;
+ const facs=courseFaculties();
  return `<div class="stack">
-  <div class="panel stack" style="min-width:0"><h3>Courses</h3><p class="muted">Only included courses appear in the students' course list. Students can still type a course that isn't listed. Hebrew and Arabic pages show the Hebrew name.</p>
-   <div class="row"><span class="muted" style="font-size:13px">${nIn} of ${courses.length} included</span><button class="btn ghost small" id="inc-all">Include all</button><button class="btn ghost small" id="inc-none">Exclude all</button></div>
-   <div class="tablewrap"><table><thead><tr><th>Number</th><th>Hebrew name</th><th>English name</th><th>Included</th></tr></thead><tbody>
-   ${courses.map((c,i)=>`<tr><td class="mono">${c.num}</td><td dir="rtl">${esc(c.he)}</td><td>${esc(c.name)}</td><td><label class="inc"><input type="checkbox" data-target="${i}" ${c.target?"checked":""}><span>${c.target?"Included":"Not included"}</span></label></td></tr>`).join("")}
-   </tbody></table></div>
+  <div class="panel stack" style="min-width:0"><div class="sectionhead"><h3>Courses</h3><button class="btn ghost small" data-csv="courses">${DL_ICON}<span>Download course list</span></button></div>
+   <p class="muted">${courses.length} Technion courses, all offered to students. Students search by number or name, and can choose Other for a course that isn't listed. The Hebrew and Arabic pages show the Hebrew name.</p>
+   <div class="row"><label class="f" style="flex:1;min-width:220px"><span class="lt">Search</span><input type="search" id="cs-q" value="${esc(courseQ.q)}" placeholder="Course number or name" autocomplete="off"></label>
+    <label class="f"><span class="lt">Faculty</span><select id="cs-fac"><option value="">All faculties</option>${facs.map(([en])=>`<option value="${esc(en)}" ${courseQ.fac===en?"selected":""}>${esc(en)}</option>`).join("")}</select></label></div>
+   <p class="muted" id="cs-count" aria-live="polite">${courseRows().length} of ${courses.length} courses</p>
+   <div class="tablewrap" style="max-height:340px;overflow:auto"><table><thead><tr><th>Number</th><th>Hebrew name</th><th>English name</th><th>Faculty</th></tr></thead><tbody id="cs-rows">${courseRowsHtml()}</tbody></table></div>
    <h4>Add a course</h4>
-   <div class="grid3"><label class="f"><span class="lt">Course number</span><input type="text" id="nc-num" inputmode="numeric" maxlength="6"></label><label class="f"><span class="lt">Hebrew name</span><input type="text" id="nc-he" dir="rtl" maxlength="80"></label><label class="f"><span class="lt">English name</span><input type="text" id="nc-name" maxlength="80"></label></div>
+   <div class="grid3"><label class="f"><span class="lt">Course number (8 digits)</span><input type="text" id="nc-num" inputmode="numeric" maxlength="8"></label><label class="f"><span class="lt">Hebrew name</span><input type="text" id="nc-he" dir="rtl" maxlength="200"></label><label class="f"><span class="lt">English name</span><input type="text" id="nc-name" maxlength="200"></label></div>
+   <label class="f"><span class="lt">Faculty</span><select id="nc-fac">${facs.map(([en,he],i)=>`<option value="${i}">${esc(en)}</option>`).join("")}</select></label>
    <div class="row"><button class="btn small" id="nc-add">Add course</button></div></div>
   <div class="panel stack" style="min-width:0"><h3>Collection rounds</h3>
    ${rounds.map((x,i)=>`<div class="row" style="justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px"><div><b>${esc(x.name.en)}</b><div class="muted mono" style="font-size:12.5px">${x.opens?`${x.opens} → ${x.closes}`:"no dates"}</div></div><div class="row">${x.open?'<span class="chip ok">Open</span>':'<span class="chip neutral">Closed</span>'}<button class="btn ghost small" data-round="${i}">${x.open?"Close":"Open"}</button></div></div>`).join("")}
@@ -21,10 +30,12 @@ function courseView(){
  </div>`;
 }
 function bindCourses(){
- document.querySelectorAll("[data-target]").forEach(c=>c.onchange=()=>{courses[c.dataset.target].target=c.checked;render()});
- $("#inc-all")&&($("#inc-all").onclick=()=>{courses.forEach(c=>c.target=true);render()});
- $("#inc-none")&&($("#inc-none").onclick=()=>{courses.forEach(c=>c.target=false);render()});
- $("#nc-add")&&($("#nc-add").onclick=()=>{const n=$("#nc-num").value.trim(),he=$("#nc-he").value.trim(),m=$("#nc-name").value.trim();const bad=[];if(!/^\d{5,6}$/.test(n))bad.push($("#nc-num"));if(!he)bad.push($("#nc-he"));if(!m)bad.push($("#nc-name"));if(bad.length){flag(bad);return toast("Enter a 5–6 digit course number, a Hebrew name and an English name.")}if(courses.some(c=>c.num===n))return toast("That course number is already on the list.");courses.push({num:n,name:m,he,target:true});toast("Course added and included.");render()});
+ const refresh=()=>{$("#cs-rows").innerHTML=courseRowsHtml();$("#cs-count").textContent=`${courseRows().length} of ${courses.length} courses`};
+ $("#cs-q").oninput=e=>{courseQ.q=e.target.value;refresh()};
+ $("#cs-fac").onchange=e=>{courseQ.fac=e.target.value;refresh()};
+ $("#nc-add")&&($("#nc-add").onclick=async()=>{const n=$("#nc-num").value.trim(),he=$("#nc-he").value.trim(),m=$("#nc-name").value.trim(),[fac,facHe]=courseFaculties()[+$("#nc-fac").value];const bad=[];if(!/^\d{8}$/.test(n))bad.push($("#nc-num"));if(!he)bad.push($("#nc-he"));if(!m)bad.push($("#nc-name"));if(bad.length){flag(bad);return toast("Enter an 8-digit course number, a Hebrew name and an English name.")}if(courses.some(c=>c.num===n))return toast("That course number is already on the list.");
+  if(LIVE){const r=await api("POST","/research/courses",{num:n,name:m,he,fac,facHe});if(!r.ok)return toast(r.error==="exists"?"That course number is already on the list.":"Couldn't add the course.")}
+  courses.push({num:n,name:m,he,fac,facHe});toast("Course added.");render()});
  document.querySelectorAll("[data-round]").forEach(b=>b.onclick=()=>{const i=+b.dataset.round;const was=rounds[i].open;rounds.forEach(x=>x.open=false);rounds[i].open=!was;render()});
  $("#nr-add")&&($("#nr-add").onclick=()=>{const nm=$("#nr-name").value.trim(),o=$("#nr-open").value,c=$("#nr-close").value;const bad=[];if(!nm)bad.push($("#nr-name"));if(!o)bad.push($("#nr-open"));if(!c)bad.push($("#nr-close"));if(bad.length){flag(bad);return toast("Enter a name and both dates.")}if(c<o){flag([$("#nr-close")]);return toast("The closing date must be after the opening date.")}rounds.unshift({id:"R"+(rounds.length+1),name:{en:nm,he:nm,ar:nm},opens:o,closes:c,open:false});toast("Round added. Open it when you're ready.");render()});
 }

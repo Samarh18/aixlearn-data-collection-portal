@@ -1,9 +1,10 @@
 // Saving a CSV file.
 
-// The emails of students who agreed to be contacted again (Lottery tab). The research downloads are in downloads.js.
+// The course list (Courses tab) and the emails of students who agreed to be contacted again (Lottery tab). The research downloads are in downloads.js.
 function csv(kind){
- return [["email"],...participants.filter(p=>p.recontact&&!p.withdrawn).map(p=>[p.email])]
-  .map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
+ const rows=kind==="courses"?[["course_number","name_he","name_en","faculty_he","faculty_en"],...courses.map(c=>[c.num,c.he,c.name,c.facHe,c.fac])]
+  :[["email"],...participants.filter(p=>p.recontact&&!p.withdrawn).map(p=>[p.email])];
+ return rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
 }
 function downloadCsv(name,text){
  const a=document.createElement("a");

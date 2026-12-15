@@ -16,9 +16,9 @@ INSERT INTO participants (email, code) VALUES ('student.a.mock@technion.ac.il', 
 
 -- two conversations by A with the same assignment file, one by B with that file
 INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, joint, turns, text_sha256, blob_path) VALUES
- (1001, 'DEV', '104031', 'ChatGPT', 'Assignment', false, 4, '\x01', 'c/1'),
- (1001, 'DEV', '104031', 'ChatGPT', 'Assignment', true,  4, '\x02', 'c/2'),
- (1002, 'DEV', '104031', 'Gemini',  'Assignment', false, 4, '\x03', 'c/3');
+ (1001, 'DEV', '01040031', 'ChatGPT', 'Assignment', false, 4, '\x01', 'c/1'),
+ (1001, 'DEV', '01040031', 'ChatGPT', 'Assignment', true,  4, '\x02', 'c/2'),
+ (1002, 'DEV', '01040031', 'Gemini',  'Assignment', false, 4, '\x03', 'c/3');
 INSERT INTO assignment_files (submission_id, sha256, blob_path) VALUES (1, '\xaa', 'p/1'), (2, '\xaa', 'p/2'), (3, '\xaa', 'p/3');
 INSERT INTO partners VALUES (2, 'student.b.mock@technion.ac.il');
 
@@ -26,11 +26,11 @@ SELECT expect((SELECT tickets FROM participant_tickets WHERE participant_id = 10
 SELECT expect((SELECT tickets FROM participant_tickets WHERE participant_id = 1002) = 2, 'a classmate gets their own PDF ticket');
 
 SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, moed, turns, text_sha256, blob_path)
-  VALUES (1002,'DEV','104031','Claude','Exam prep','Moed A',2,'\x01','c/9')$q$, 'duplicate conversation across students');
+  VALUES (1002,'DEV','01040031','Claude','Exam prep','Moed A',2,'\x01','c/9')$q$, 'duplicate conversation across students');
 SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, tool, purpose, moed, turns, text_sha256, blob_path)
   VALUES (1002,'DEV','Claude','Exam prep','Moed A',2,'\x09','c/9')$q$, 'submission without a course');
 SELECT expect_error($q$INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, turns, text_sha256, blob_path)
-  VALUES (1002,'DEV','104031','Claude','Exam prep',2,'\x09','c/9')$q$, 'exam prep without exam period');
+  VALUES (1002,'DEV','01040031','Claude','Exam prep',2,'\x09','c/9')$q$, 'exam prep without exam period');
 
 
 -- earlier waves (Qualtrics, Moodle): fewer answers are fine, but only for those sources

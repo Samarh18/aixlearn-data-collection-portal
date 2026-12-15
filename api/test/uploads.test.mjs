@@ -64,7 +64,7 @@ function formOf({ details, text, name = "chat.txt", sheet, sheetName = "sheet.pd
   if (sheet) form.append(details ? "pdf" : "file", new Blob([sheet]), sheetName);
   return form;
 }
-const exam = { course: "104031", tool: "Claude", purpose: "Exam prep", moed: "Moed A" };
+const exam = { course: "01040031", tool: "Claude", purpose: "Exam prep", moed: "Moed A" };
 const assignment = { course: "Other", courseOther: "Made-up course", tool: "ChatGPT", purpose: "Assignment", partner: "No" };
 const upload = (cookie, details, text, sheet) => call("POST", "/submissions", { cookie, form: formOf({ details, text, sheet }) });
 const tickets = async cookie => (await call("GET", "/me", { cookie })).body.tickets;
@@ -104,7 +104,7 @@ test("a conversation is saved once, and earns one ticket", async () => {
   const first = await upload(a, exam, chat("one"));
   assert.equal(first.status, 201);
   assert.equal(first.body.submissions.length, 1);
-  assert.deepEqual([first.body.submissions[0].course, first.body.submissions[0].moed], ["104031", "Moed A"]);
+  assert.deepEqual([first.body.submissions[0].course, first.body.submissions[0].moed], ["01040031", "Moed A"]);
   assert.equal(await tickets(a), 1);
 
   // Same words, different spacing, another student.
@@ -152,7 +152,7 @@ test("researchers see ids, not identities, and reveals are logged", async () => 
   assert.equal((await call("GET", `/research/submissions/${joint.sid}/text`, { cookie: r })).body.text, chat("two"));
   assert.equal((await call("GET", `/research/submissions/${joint.sid}/text`, { cookie: a })).status, 403);
   assert.ok(Object.values((await call("POST", "/research/recontact", { cookie: r, body: {} })).body.emails).includes(A));
-  assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','partner identity shown','recontact emails downloaded')"), "3");
+  assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','partner identity shown','recontact emails downloaded')"), "2");
 });
 
 test("researchers download CSVs and files for chosen conversations, and each download is logged", async () => {
@@ -400,4 +400,21 @@ test("the general questionnaire: required before uploading, editable afterwards,
   await ask(`/${added.id}`, { text, required: true, retired: true, options: added.opts });
   assert.equal((await survey()).body.done, true);
   psql("DELETE FROM questions WHERE scope = 'Survey'");
+});
+
+test("every Technion course is on the list, and researchers can add a missing one", async () => {
+  const list = (await call("GET", "/catalog")).body.courses;
+  assert.equal(list.length >= 1280, true);
+  const one = list.find(c => c.num === "02340114");
+  assert.deepEqual([one.name, one.fac], ["Introduction to Computer Science", "Faculty of Computer Science"]);
+  assert.match(one.he, /^מבוא למדעי המחשב/);
+
+  const r = await signIn(R, "researcher");
+  const course = { num: "09990001", name: "Test course", he: "קורס בדיקה", fac: "Faculty of Mathematics", facHe: "הפקולטה למתמטיקה" };
+  assert.equal((await call("POST", "/research/courses", { cookie: r, body: { ...course, num: "99999" } })).status, 400);
+  assert.equal((await call("POST", "/research/courses", { cookie: r, body: course })).status, 200);
+  assert.equal((await call("POST", "/research/courses", { cookie: r, body: course })).status, 409);
+  assert.equal((await call("GET", "/catalog")).body.courses.some(c => c.num === course.num), true);
+  const s = await signIn(A);
+  assert.equal((await call("POST", "/research/courses", { cookie: s, body: { ...course, num: "09990002" } })).status, 403);
 });

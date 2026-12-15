@@ -63,6 +63,9 @@ if (fresh) {
 // A local database made before the signature column existed gets it now (safe to repeat).
 execFileSync(process.execPath, [join(api, "scripts/add-signature.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
 
+// The course list is loaded (or brought up to date) on every start, also on an older local database.
+execFileSync(process.execPath, [join(api, "scripts/load-courses.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
+
 const log = name => openSync(join(home, `${name}.log`), "w");
 children.push(spawn("azurite", ["--silent", "--skipApiVersionCheck", "--location", join(home, "azurite"),
   "--blobPort", String(STORAGE_PORT), "--queuePort", String(STORAGE_PORT + 1), "--tablePort", String(STORAGE_PORT + 2)],

@@ -32,6 +32,7 @@ npm run build --silent
 "$PGBIN/pg_ctl" -D "$work/pg" -o "-p 5499 -c unix_socket_directories=''" -l "$work/pg.log" -w start >/dev/null
 "$PGBIN/createdb" -h localhost -p 5499 aixlearn_test
 for f in db/schema.sql db/seed.sql; do "$PGBIN/psql" -q -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f "$f"; done
+node scripts/load-courses.mjs
 "$PGBIN/psql" -q -v ON_ERROR_STOP=1 -d "$DATABASE_URL" -f db/schema.test.sql
 
 azurite --silent --skipApiVersionCheck --blobPort 10100 --queuePort 10101 --tablePort 10102 --location "$work/azurite" >"$work/azurite.log" 2>&1 & azurite_pid=$!

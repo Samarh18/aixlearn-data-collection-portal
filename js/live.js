@@ -41,9 +41,7 @@ async function startLive(){
  render();
  const c=await api("GET","/catalog");
  if(!c.ok)return toast(t(c.error));
- // The server lists only the courses offered to students; the dashboard keeps the others too.
- courses.forEach(x=>x.target=false);
- c.data.courses.forEach(x=>{const old=courses.find(y=>y.num===x.num);if(old)Object.assign(old,x,{target:true});else courses.push({...x,target:true})});
+ courses.splice(0,courses.length,...c.data.courses);
  questions.splice(0,questions.length,...c.data.questions.map(x=>({...x,retired:false,saved:true})));
  checkLimits=c.data.limits;
  const me=await api("GET","/me");

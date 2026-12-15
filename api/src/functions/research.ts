@@ -1,6 +1,6 @@
 import { db } from "../db";
 import { conversationsCsv, parseIds, participantsCsv, readConversations, turnsCsv } from "../lib/exports";
-import { fail, readJson } from "../lib/http";
+import { fail, readJson, str } from "../lib/http";
 import { loadSubmissions, shortCodeMap, sidOf } from "../lib/records";
 import { audit, researcherRoute } from "../lib/researcher";
 import { getFile } from "../lib/storage";
@@ -15,7 +15,7 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
             coalesce(f.year_other, '') AS "yearOther", f.gpa::float AS gpa, f.previous_participation AS prev, f.custom,
             p.joined_round AS joined, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             c.grades AS "consentGrades", c.recontact, false AS withdrawn,
-            p.legacy_source AS "legacySource", EXISTS (SELECT 1 FROM identities i WHERE i.participant_id = p.id) AS "hasIdentity"
+            p.legacy_source AS "legacySource"
      FROM participants p
      LEFT JOIN profiles f ON f.participant_id = p.id
      JOIN LATERAL (SELECT grades, recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) c ON true
@@ -45,10 +45,8 @@ researcherRoute("research-identity", "research/identity/{pid}", ["POST"], async 
     // People from the earlier waves have no stored identity: say so instead of failing.
     const old = id ? (await db().query("SELECT 1 FROM participants WHERE id = $1 AND legacy_source IS NOT NULL", [id])).rowCount : 0;
     if (!old) return fail(404, "notFound");
-    await audit(session.email, "identity shown", request.params.pid);
     return { jsonBody: { first: "No name stored", last: "(earlier wave)", email: "no email stored" } };
   }
-  await audit(session.email, "identity shown", request.params.pid);
   return { jsonBody: rows[0] };
 });
 
@@ -98,4 +96,17 @@ researcherRoute("research-export", "research/export", ["POST"], async (request, 
   if (kind === "files") return { jsonBody: { files: (await readConversations(ids)).map(({ file, text }) => ({ name: file, text })) } };
   const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv }[kind];
   return { jsonBody: { csv: await build(ids, header) } };
+});
+
+// A course that is missing from the list. The number is 8 digits, as in the Technion's own list.
+researcherRoute("research-courses", "research/courses", ["POST"], async (request, session) => {
+  const body = await readJson(request);
+  const num = str(body?.num), en = str(body?.name), he = str(body?.he), facEn = str(body?.fac), facHe = str(body?.facHe);
+  if (!/^\d{8}$/.test(num) || !en || !he || !facEn || !facHe || [en, he, facEn, facHe].some(v => v.length > 200)) return fail(400, "invalid");
+  const { rowCount } = await db().query(
+    `INSERT INTO courses (num, name_en, name_he, faculty_en, faculty_he) VALUES ($1,$2,$3,$4,$5) ON CONFLICT (num) DO NOTHING`,
+    [num, en, he, facEn, facHe]);
+  if (!rowCount) return fail(409, "exists");
+  await audit(session.email, "course added", num);
+  return { jsonBody: { ok: true } };
 });

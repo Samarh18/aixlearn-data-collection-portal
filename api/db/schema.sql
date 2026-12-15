@@ -11,10 +11,11 @@ CREATE TABLE rounds (
 );
 
 CREATE TABLE courses (
-  num     text PRIMARY KEY CHECK (num ~ '^[0-9]{5,8}$'),
-  name_en text NOT NULL,
-  name_he text NOT NULL,
-  target  boolean NOT NULL DEFAULT false
+  num        text PRIMARY KEY CHECK (num ~ '^[0-9]{8}$'),
+  name_en    text NOT NULL,
+  name_he    text NOT NULL,
+  faculty_en text NOT NULL,
+  faculty_he text NOT NULL
 );
 
 CREATE TABLE questions (

@@ -89,7 +89,7 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
   } catch {
     return fail(400, "badRequest");
   }
-  const courses = (await db().query("SELECT num FROM courses WHERE target")).rows.map(r => r.num);
+  const courses = (await db().query("SELECT num FROM courses")).rows.map(r => r.num);
   const questions = await loadQuestions();
   // Everyone completes the general questionnaire before uploading.
   const survey = (await db().query("SELECT answers FROM surveys WHERE participant_id = $1", [who.id])).rows[0]?.answers ?? {};

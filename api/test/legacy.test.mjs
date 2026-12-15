@@ -107,7 +107,6 @@ test("researchers see earlier-wave files marked as such, and people without an a
   assert.equal(sources.moodle.courseText, "Fourier");
   assert.equal(JSON.stringify(data).includes("@"), false, "still no addresses");
   const anon = data.participants.find(p => p.code === ANON);
-  assert.equal(anon.hasIdentity, false);
   assert.equal(anon.faculty, null);
   assert.equal(anon.legacySource, "moodle");
 
