@@ -24,8 +24,9 @@ header.site .wrap{display:flex;align-items:center;justify-content:space-between;
 .seg button[aria-pressed="true"]{background:var(--band-fg);color:var(--band);font-weight:500}
 
 /* Student side panel: signed-in address on top, the big green upload button, the other pages, then sign-out in gray. */
-.stdash{display:grid;grid-template-columns:230px minmax(0,1fr);gap:32px;align-items:start}
-.stside{position:sticky;top:16px;display:flex;flex-direction:column;gap:14px;padding-inline-end:20px;border-inline-end:1px solid var(--line)}
+/* The page is one centered column in every language; the side panel hangs in the margin beside it. */
+.stdash{position:relative;max-width:760px;margin-inline:auto}
+.stside{position:absolute;top:0;inset-inline-end:calc(100% + 28px);width:210px;display:flex;flex-direction:column;gap:14px;padding-inline-end:20px;border-inline-end:1px solid var(--line)}
 .stside .signed{margin:0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
 .stnav{display:flex;flex-direction:column;gap:6px}
 .stnav button{display:flex;align-items:center;gap:10px;border:1px solid transparent;background:none;color:var(--fg);font:inherit;font-size:14.5px;padding:10px 12px;border-radius:10px;cursor:pointer;text-align:start}
@@ -40,9 +41,10 @@ header.site .wrap{display:flex;align-items:center;justify-content:space-between;
 .stnav .primary[aria-current=page] svg{color:var(--surface)}
 .stnav .out{margin-top:18px;background:var(--sunk);color:var(--muted)}
 .stnav .out:hover{background:var(--line);color:var(--fg)}
-@media (max-width:820px){
+/* Too narrow for the panel to hang in the margin: it sits above the page. */
+@media (max-width:1260px){
  .stdash{display:block}
- .stside{position:static;padding:0 0 16px;border:0;border-bottom:1px solid var(--line);margin-bottom:24px}
+ .stside{position:static;width:auto;padding:0 0 16px;border:0;border-bottom:1px solid var(--line);margin-bottom:24px}
  .stnav{flex-direction:row;flex-wrap:wrap}
  .stnav .primary{flex:1 1 100%;margin-bottom:0}
  .stnav .out{margin-top:0}

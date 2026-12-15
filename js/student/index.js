@@ -9,9 +9,9 @@ function stepsBar(current){
  const item=(x,i)=>`<li class="${i<at?"done":i===at?"on":""}"${i===at?' aria-current="step"':""}>${t(x[1])}</li>`;
  const arrow='<li class="arr" aria-hidden="true">\u2192</li>';
  return `<div class="steps-wrap" role="group" aria-label="${esc(t("stepsLabel"))}">
-  <div class="grp"><ol class="steps">${once.map((x,i)=>item(x,i)).join(arrow)}</ol><small class="grp-note">${t("stepOnce")}</small></div>
-  <span class="arr" aria-hidden="true">\u2192</span>
-  <div class="grp"><ol class="steps">${item(all[all.length-1],all.length-1)}</ol><small class="grp-note">${t("stepRepeat")}</small></div>
+  <div class="grp"><small class="grp-note">${t("stepOnce")}</small><ol class="steps">${once.map((x,i)=>item(x,i)).join(arrow)}</ol></div>
+  <span class="arr arr-top" aria-hidden="true">\u2192</span>
+  <div class="grp"><small class="grp-note">${t("stepRepeat")}</small><ol class="steps">${item(all[all.length-1],all.length-1)}</ol></div>
  </div>`;
 }
 function renderStudent(){
