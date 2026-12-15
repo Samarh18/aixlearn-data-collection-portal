@@ -40,7 +40,7 @@ before(async () => {
   old = await signIn(OLD);
   const registered = await call("POST", "/me", { cookie: old, body: {
     first: "Old", last: "Student", idnum: "000000000", year: "Year 1", faculty: "Physics", gpa: 90, prev: "No",
-    recontact: false, consentParticipate: true, consentGrades: true } });
+    recontact: false, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true } });
   assert.equal(registered.status, 201);
   oldPid = registered.body.pid;
   // Turn them into someone from an earlier wave: same code, no address, no name, an old profile, two old conversations.
@@ -71,7 +71,7 @@ test("a student who registers later is linked to their earlier-wave record, whic
   assert.equal((await call("GET", "/me", { cookie: old })).body.profile, null, "no address was stored, so they start as new");
   const again = await call("POST", "/me", { cookie: old, body: {
     first: "Old", last: "Student", idnum: "000000000", year: "Year 4", faculty: "Mathematics", gpa: 91, prev: "Yes",
-    recontact: true, consentParticipate: true, consentGrades: true } });
+    recontact: true, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true } });
   assert.equal(again.status, 201);
   assert.equal(again.body.pid, oldPid, "same person, same record");
   assert.equal(psql(`SELECT count(*) FROM participants WHERE code = (SELECT code FROM participants WHERE id = ${oldPid.slice(1)})`), "1");
@@ -80,7 +80,7 @@ test("a student who registers later is linked to their earlier-wave record, whic
   assert.equal((await call("GET", "/submissions", { cookie: old })).body.submissions.length, 0, "not on their list");
   const third = await call("POST", "/me", { cookie: old, body: {
     first: "Old", last: "Student", idnum: "000000000", year: "Year 4", faculty: "Mathematics", gpa: 91, prev: "Yes",
-    recontact: true, consentParticipate: true, consentGrades: true } });
+    recontact: true, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true } });
   assert.equal(third.status, 409, "registering twice is still refused");
 
   const sid = `S${String(psql("SELECT id FROM submissions WHERE source = 'qualtrics-july'")).padStart(4, "0")}`;
@@ -92,7 +92,7 @@ test("the same conversation cannot be uploaded again as a new one", async () => 
   fresh = await signIn(NEW);
   await call("POST", "/me", { cookie: fresh, body: {
     first: "New", last: "Student", idnum: "000000000", year: "Year 1", faculty: "Physics", gpa: 80, prev: "No",
-    recontact: false, consentParticipate: true, consentGrades: true } });
+    recontact: false, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true } });
   const form = new FormData();
   form.append("file", new Blob([chat("old1")]), "chat.txt");
   const res = await call("POST", "/files/check", { cookie: fresh, form });

@@ -74,7 +74,8 @@ CREATE TABLE consents (
   participate    boolean NOT NULL,
   grades         boolean NOT NULL,
   recontact      boolean NOT NULL,
-  given_at       timestamptz DEFAULT now()      -- empty for the earlier Moodle consent (date not known)
+  given_at       timestamptz DEFAULT now(),     -- empty for the earlier Moodle consent (date not known)
+  signature      bytea                          -- the drawn signature (PNG); empty for the earlier waves
 );
 
 CREATE TABLE submissions (

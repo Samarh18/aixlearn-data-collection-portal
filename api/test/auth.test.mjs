@@ -30,7 +30,7 @@ async function signIn(email, role = "student") {
 const form = {
   first: "Samar", last: "Test", idnum: "000000000", backup: "", year: "Year 2", faculty: "Other",
   facultyOther: "Made-up faculty", gpa: 0, prev: "No", recontact: false, custom: {},
-  consentParticipate: true, consentGrades: true, language: "ar",
+  consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true, language: "ar",
 };
 const A = "student.a@campus.technion.ac.il";
 const B = "student.b@campus.technion.ac.il";
@@ -102,7 +102,7 @@ test("register, read back, edit", async () => {
   const cookie = await signIn(A);
   assert.equal((await call("GET", "/me", { cookie })).body.profile, null);
 
-  const noConsent = await call("POST", "/me", { cookie, body: { ...form, consentGrades: false } });
+  const noConsent = await call("POST", "/me", { cookie, body: { ...form, consentSignature: "" } });
   assert.deepEqual(noConsent.body.fields, ["consent"]);
   const bad = await call("POST", "/me", { cookie, body: { ...form, idnum: "12", year: "Year 9", gpa: 101, facultyOther: "" } });
   assert.deepEqual(bad.body.fields.sort(), ["facultyOther", "gpa", "idnum", "year"]);
@@ -116,7 +116,7 @@ test("register, read back, edit", async () => {
 
   // The ID number is not stored readably.
   assert.equal(psql("SELECT position(convert_to('000000000','UTF8') in id_number_enc) FROM identities"), "0");
-  assert.equal(psql("SELECT version || ' ' || language FROM consents"), "placeholder ar");
+  assert.equal(psql("SELECT version || ' ' || language FROM consents"), "2026-12-v1 ar");
 
   const edited = await call("PUT", "/me", { cookie, body: { ...form, first: "Edited", recontact: true } });
   assert.deepEqual([edited.body.profile.first, edited.body.profile.recontact], ["Edited", true]);
@@ -192,4 +192,19 @@ test("a researcher may use a non-Technion address, a student may not", async () 
   assert.equal((await call("GET", "/me", { cookie })).body.role, "researcher");
   psql(`DELETE FROM researchers WHERE email = '${outside}'`);
   assert.equal((await call("GET", "/me", { cookie })).status, 401);
+});
+
+test("consent: the signature is required, the grades box is optional, the recontact box is separate", async () => {
+  const C = "student.consent@campus.technion.ac.il";
+  const cookie = await signIn(C);
+  const noSignature = { ...form, consentSignature: undefined };
+  assert.deepEqual([(await call("POST", "/me", { cookie, body: noSignature })).status, (await call("POST", "/me", { cookie, body: noSignature })).body.fields], [400, ["consent"]]);
+  for (const bad of ["", "data:image/png;base64,AAAA", "data:image/jpeg;base64,/9j/4AAQSkZJRg==", "<script>"]) {
+    assert.equal((await call("POST", "/me", { cookie, body: { ...form, consentSignature: bad } })).status, 400);
+  }
+  assert.equal((await call("POST", "/me", { cookie, body: { ...form, consentParticipate: false } })).status, 400);
+  const done = await call("POST", "/me", { cookie, body: { ...form, consentGrades: false, recontact: true } });
+  assert.equal(done.status, 201);
+  assert.equal(psql(`SELECT version||' '||participate||' '||grades||' '||recontact||' '||(signature IS NOT NULL) FROM consents c JOIN participants p ON p.id = c.participant_id WHERE p.email = '${C}'`), "2026-12-v1 true false true true");
+  psql(`DELETE FROM participants WHERE email = '${C}'`);
 });

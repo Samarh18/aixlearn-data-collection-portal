@@ -1,11 +1,11 @@
 // First-visit registration and profile edit.
 
 function registerView(){
- const ed=S.step==="profile",P=ed?S.me:{};
+ const ed=S.step==="profile",P=ed?S.me:(S.draft||{}); // a first-time student coming back from the consent page sees what they typed
  const v=k=>esc(P[k]??"");
  return `<div class="stack reg">
   ${ed?`<div class="sectionhead"><h2>${t("myProfile")}</h2><button class="btn ghost small" id="pf-cancel">${t("cancel")}</button></div>`
-  :`<div class="steps"><span class="done">${t("stepSigned")}</span><span class="on" aria-current="step">${t("stepRegister")}</span>${surveyAsked().length?`<span>${t("stepSurvey")}</span>`:""}<span>${t("stepUpload")}</span></div>`}
+  :stepsBar("register")}
   <div class="panel stack">
    <h2>${t("aboutYou")}</h2>
    <p class="muted">${t("aboutIntro")}</p>
@@ -17,13 +17,6 @@ function registerView(){
    </div>
   </div>
   <div class="panel stack">
-   <h2>${t("consent")}</h2>
-   ${ed?`<p class="muted">${t("consentGiven")}</p>`:`<div class="consent">${t("consentIntro")}<ul>${T[lang].consentItems.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></div>
-   <label class="check"><input type="checkbox" id="c-part"><span>${t("cPart")}${STAR}</span></label>
-   <label class="check"><input type="checkbox" id="c-grades"><span>${t("cGrades")}${STAR}</span></label>`}
-   <label class="check"><input type="checkbox" id="c-recontact" ${P.recontact?"checked":""}><span>${t("cRecontact")} <span class="muted">${t("opt")}</span></span></label>
-  </div>
-  <div class="panel stack">
    <h2>${t("background")}</h2>
    <div class="grid2">
     <label class="f"><span class="lt">${esc(q("q_year"))}${STAR}</span><span class="ctl">${selO("rg-year","q_year",P.year,P.yearOther)}</span><span class="hint"></span></label>
@@ -32,6 +25,7 @@ function registerView(){
     <label class="f"><span class="lt">${esc(q("q_prev"))}${STAR}</span><span class="ctl"><select id="rg-prev">${optsQ("q_prev",P.prev)}</select></span><span class="hint"></span></label>
     ${customFields("Profile",P.custom||{})}
    </div>
+   <label class="check"><input type="checkbox" id="c-recontact" ${P.recontact?"checked":""}><span>${t("cRecontact")} <span class="muted">${t("opt")}</span></span></label>
   </div>
   <div id="rg-err" class="result err" role="alert" hidden></div>
   <div class="row"><button class="btn" id="rg-save">${t(ed?"saveChanges":"saveContinue")}</button></div>
@@ -43,7 +37,6 @@ function bindRegister(){
  $("#rg-save").onclick=()=>{const g=id=>$(id).value.trim();const e=$("#rg-err");
   const miss=[],bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(g("#rg-first"),$("#rg-first"),t("first"));need(g("#rg-last"),$("#rg-last"),t("last"));need(/^\d{9}$/.test(g("#rg-id")),$("#rg-id"),t("mId"));
-  if(!ed){need($("#c-part").checked,$("#c-part").closest(".check"),t("mConsent"));need($("#c-grades").checked,$("#c-grades").closest(".check"),t("mConsent"))}
   need(g("#rg-year"),$("#rg-year"),t("mYear"));need(!otherMissing("rg-year"),$("#rg-year-other"),t("mOther"));
   need(g("#rg-fac"),$("#rg-fac"),t("mFaculty"));need(!otherMissing("rg-fac"),$("#rg-fac-other"),t("mOther"));
   const gp=g("#rg-gpa");need(gp!==""&&+gp>=0&&+gp<=100,$("#rg-gpa"),t("mGpa"));need(g("#rg-prev"),$("#rg-prev"),t("mPrev"));
@@ -51,18 +44,17 @@ function bindRegister(){
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
   const f={first:g("#rg-first"),last:g("#rg-last"),idnum:g("#rg-id"),backup:g("#rg-backup"),year:g("#rg-year"),yearOther:otherVal("rg-year"),faculty:g("#rg-fac"),facultyOther:otherVal("rg-fac"),gpa:Number(g("#rg-gpa"))||0,prev:g("#rg-prev"),recontact:$("#c-recontact").checked,custom:cust};
-  if(LIVE)return busy($("#rg-save"),()=>saveLive(f,ed));
-  if(ed){Object.assign(S.me,f);S.step="home";toast(t("profileUpdated"))}
-  else{const p=Object.assign({pid:"P"+(1001+participants.length),email:S.email,consentGrades:true,withdrawn:false,joined:"R1"},f);participants.push(p);S.me=p;S.step="home";toast(t("registered"))}
+  if(!ed){S.draft=f;S.step="consent";render();window.scrollTo({top:0});return} // nothing is saved until consent is given
+  if(LIVE)return busy($("#rg-save"),()=>saveProfile(f));
+  Object.assign(S.me,f);S.step="home";toast(t("profileUpdated"));
   render();window.scrollTo({top:0})};
 }
 // Server field name -> the input to highlight.
 const FIELD_INPUT={first:"#rg-first",last:"#rg-last",idnum:"#rg-id",backup:"#rg-backup",year:"#rg-year",yearOther:"#rg-year-other",faculty:"#rg-fac",facultyOther:"#rg-fac-other",gpa:"#rg-gpa",prev:"#rg-prev"};
-async function saveLive(f,ed){
- const r=await api(ed?"PUT":"POST","/me",ed?f:{...f,consentParticipate:true,consentGrades:true,language:lang});
+async function saveProfile(f){
+ const r=await api("PUT","/me",f);
  if(r.status===401)return signedOut();
- if(r.error==="alreadyRegistered"){await enterStudent();return}
  if(!r.ok){const e=$("#rg-err");e.textContent=t(r.error==="invalid"?"errSave":"errServer");e.hidden=false;
   const bad=(r.data.fields||[]).map(x=>$(FIELD_INPUT[x]||"#cq-"+x.replace(/_other$/,"-other"))).filter(Boolean);if(bad.length)flag(bad);return}
- showMe(r.data);toast(t(ed?"profileUpdated":"registered"));render();window.scrollTo({top:0});
+ showMe(r.data);toast(t("profileUpdated"));render();window.scrollTo({top:0});
 }

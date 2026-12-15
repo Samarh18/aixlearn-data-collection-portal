@@ -22,7 +22,7 @@ function svField(x,a){
 function surveyView(){
  const a=S.me.survey?.answers||{},first=!S.me.survey?.done;
  return `<div class="stack reg">
-  ${first?`<div class="steps"><span class="done">${t("stepSigned")}</span><span class="done">${t("stepRegister")}</span><span class="on" aria-current="step">${t("stepSurvey")}</span><span>${t("stepUpload")}</span></div>`
+  ${first?stepsBar("survey")
    :`<div class="sectionhead"><h2>${t("surveyTitle")}</h2><button class="btn ghost small" id="sv-cancel">${t("cancel")}</button></div>`}
   <div class="panel stack">
    ${first?`<h2>${t("surveyTitle")}</h2>`:""}

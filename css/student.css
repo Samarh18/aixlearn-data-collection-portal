@@ -109,3 +109,12 @@
 .skip{position:absolute;inset-inline-start:8px;top:-60px;z-index:100;background:var(--accent);color:#fff;padding:8px 14px;border-radius:8px;font-weight:600;text-decoration:none}
 .skip:focus{top:8px}
 #main:focus{outline:none}
+
+.consent-doc{background:var(--sunk);border-radius:10px;padding:18px 20px;font-size:15px;line-height:1.75}
+.consent-doc h3{margin:0 0 10px;font-size:18px}
+.consent-doc p{margin:0 0 12px}
+.consent-doc:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.consent-decl{margin:4px 0 0;font-size:15px;line-height:1.7}
+.sigbox .sig-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:6px}
+.sigbox canvas{display:block;width:100%;height:170px;background:#fff;border:1px dashed var(--line);border-radius:10px;touch-action:none;cursor:crosshair}
+.sigbox .hint{margin:6px 0 0}

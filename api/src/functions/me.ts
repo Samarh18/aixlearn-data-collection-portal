@@ -9,7 +9,14 @@ import { clearedCookie, getSession, Session } from "../lib/session";
 import { purgeFiles } from "../lib/storage";
 
 // Which consent text a student agreed to. Change this when the approved text goes in.
-const CONSENT_VERSION = "placeholder";
+const CONSENT_VERSION = "2026-12-v1";
+
+// The drawn signature arrives as a PNG data URL. Only the format and size are checked here (the page checks it is not blank).
+function readSignature(value: unknown): Buffer | null {
+  const m = typeof value === "string" ? /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(value) : null;
+  const png = m ? Buffer.from(m[1], "base64") : null;
+  return png && png.length >= 50 && png.length <= 200_000 && png.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10])) ? png : null;
+}
 
 // Only ever looks up the signed-in address, so one student can't reach another's records.
 async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
@@ -39,7 +46,10 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
 
 async function register(session: Session, body: Record<string, unknown>): Promise<HttpResponseInit> {
   const { profile: p, bad } = readProfile(body, await loadQuestions());
-  if (body.consentParticipate !== true || body.consentGrades !== true) bad.push("consent");
+  // Taking part and the signature are required; agreeing to the grades is a separate choice.
+  const signature = readSignature(body.consentSignature);
+  if (body.consentParticipate !== true || !signature) bad.push("consent");
+  const grades = body.consentGrades === true;
   if (bad.length) return fail(400, "invalid", { fields: bad });
   const language = ["he", "ar", "en"].includes(str(body.language)) ? str(body.language) : "he";
 
@@ -68,8 +78,8 @@ async function register(session: Session, body: Record<string, unknown>): Promis
       [id, p.year, p.yearOther || null, p.faculty, p.facultyOther || null, p.gpa, p.prev, p.custom],
     );
     await client.query(
-      "INSERT INTO consents (participant_id, version, language, participate, grades, recontact) VALUES ($1,$2,$3,true,true,$4)",
-      [id, CONSENT_VERSION, language, p.recontact],
+      "INSERT INTO consents (participant_id, version, language, participate, grades, recontact, signature) VALUES ($1,$2,$3,true,$4,$5,$6)",
+      [id, CONSENT_VERSION, language, grades, p.recontact, signature],
     );
     return true;
   });

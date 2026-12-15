@@ -17,10 +17,11 @@
 .btn.danger-ghost{background:transparent;border-color:var(--bad);color:var(--bad)}
 .btn.danger-ghost:hover{background:var(--bad-soft)}
 
-.steps{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted)}
-.steps span{padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
-.steps span.on{border-color:var(--accent);color:var(--accent);font-weight:600}
-.steps span.done{color:var(--good);border-color:transparent;background:var(--good-soft)}
+.steps{display:flex;gap:8px;flex-wrap:wrap;font-size:13px;color:var(--muted);list-style:none;margin:0;padding:0;counter-reset:step}
+.steps li{counter-increment:step;padding:4px 12px;border-radius:999px;border:1px solid var(--line);background:var(--surface)}
+.steps li::before{content:counter(step);font-weight:600;margin-inline-end:6px}
+.steps li.on{border-color:var(--accent);color:var(--accent);font-weight:600}
+.steps li.done{color:var(--good);border-color:transparent;background:var(--good-soft)}
 .note{background:var(--sunk);border-radius:10px;padding:12px 14px;font-size:13px}
 .contact{border:1px dashed var(--line);background:transparent;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .iconbtn{display:inline-grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;background:none;color:var(--accent);cursor:pointer}

@@ -1,0 +1,68 @@
+// Consent page: the approved text (Hebrew only), the separate grades box, and the drawn signature.
+// Nothing is saved until registration is submitted, together with the profile.
+
+function consentView(){
+ const C=CONSENT_HE,c=S.consent;
+ const contact=`<bdi dir="ltr">${esc(CONTACT)}</bdi>`;
+ return `<div class="stack reg">
+  ${stepsBar("consent")}
+  <div class="panel stack">
+   <h2>${t("consent")}</h2>
+   <article class="consent-doc" dir="rtl" lang="he" tabindex="0" aria-label="${esc(C.title)}">
+    <h3>${esc(C.title)}</h3>
+    ${C.meta.map(([k,v])=>`<p><b>${esc(k)}</b> ${esc(v)}</p>`).join("")}
+    ${C.paras.map(p=>`<p>${esc(p)}</p>`).join("")}
+    <p>${esc(C.questions).replace("{email}",contact)}</p>
+   </article>
+   <label class="check" dir="rtl" lang="he"><input type="checkbox" id="c-grades" ${c.grades?"checked":""}><span>${esc(C.gradesLabel)}</span></label>
+   <p class="consent-decl" dir="rtl" lang="he"><b>${esc(C.declarationLabel)}</b> ${esc(C.declaration)}</p>
+   <div class="sigbox">
+    <div class="sig-top"><span class="lt">${t("sigLabel")}${STAR}</span><button class="linkbtn" id="sig-clear" type="button">${t("sigClear")}</button></div>
+    <canvas id="sig" role="img" aria-label="${esc(t("sigLabel"))}"></canvas>
+    <p class="hint">${t("sigHint")}</p>
+    <p class="hint">${t("sigDate")}: <bdi dir="ltr">${new Date().toLocaleDateString("en-GB")}</bdi></p>
+   </div>
+  </div>
+  <div id="cs-err" class="result err" role="alert" hidden></div>
+  <div class="row"><button class="btn" id="cs-agree">${t("consentContinue")}</button><button class="btn ghost" id="cs-back" type="button">${t("backBtn")}</button></div>
+ </div>`;
+}
+function bindConsent(){
+ const c=S.consent,cv=$("#sig"),err=$("#cs-err");
+ const ratio=window.devicePixelRatio||1,w=Math.max(cv.clientWidth,280),h=170;
+ cv.width=w*ratio;cv.height=h*ratio;
+ const x=cv.getContext("2d");x.scale(ratio,ratio);
+ const blank=()=>{x.fillStyle="#fff";x.fillRect(0,0,w,h)};
+ x.lineWidth=2.4;x.lineCap="round";x.lineJoin="round";x.strokeStyle="#111";
+ blank();
+ if(c.signature){const img=new Image();img.onload=()=>x.drawImage(img,0,0,w,h);img.src=c.signature} // kept when the language changes
+ let last=null;
+ const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height]};
+ cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);last=at(e);x.beginPath();x.moveTo(...last);x.lineTo(last[0]+.1,last[1]);x.stroke()};
+ cv.onpointermove=e=>{if(!last)return;const p=at(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();c.len+=Math.hypot(p[0]-last[0],p[1]-last[1]);last=p};
+ const end=()=>{if(!last)return;last=null;c.signature=cv.toDataURL("image/png");err.hidden=true;cv.classList.remove("invalid")};
+ cv.onpointerup=end;cv.onpointercancel=end;
+ $("#sig-clear").onclick=()=>{x.setTransform(ratio,0,0,ratio,0,0);blank();c.signature="";c.len=0};
+ $("#c-grades").onchange=e=>{c.grades=e.target.checked};
+ $("#cs-agree").onclick=()=>{
+  if(!c.signature||c.len<40){err.textContent=t("errSignature");err.hidden=false;flag([cv]);return}
+  err.hidden=true;
+  if(LIVE)return busy($("#cs-agree"),submitRegistration);
+  const p=Object.assign({pid:"P"+(1001+participants.length),email:S.email,consentGrades:c.grades,withdrawn:false,joined:"R1"},S.draft);participants.push(p);S.me=p;S.draft=null;S.step="home";toast(t("registered"));render();window.scrollTo({top:0})};
+ $("#cs-back").onclick=()=>{S.step="register";render();window.scrollTo({top:0})};
+}
+// Profile and consent go to the server together: a student exists only once both are there.
+async function submitRegistration(){
+ const c=S.consent,r=await api("POST","/me",{...S.draft,consentParticipate:true,consentGrades:c.grades,consentSignature:c.signature,language:lang});
+ if(r.status===401)return signedOut();
+ if(r.error==="alreadyRegistered"){await enterStudent();return}
+ if(!r.ok){
+  const fields=(r.data.fields||[]).filter(x=>x!=="consent");
+  if(fields.length){ // a profile answer was refused: back to the profile page to fix it
+   S.step="register";render();
+   const bad=fields.map(x=>$(FIELD_INPUT[x]||"#cq-"+x.replace(/_other$/,"-other"))).filter(Boolean);if(bad.length)flag(bad);
+   const e=$("#rg-err");e.textContent=t("errSave");e.hidden=false;return}
+  const e=$("#cs-err");e.textContent=t(r.error==="invalid"?"errSave":"errServer");e.hidden=false;return}
+ S.draft=null;S.consent=fresh().consent;
+ showMe(r.data);toast(t("registered"));render();window.scrollTo({top:0});
+}

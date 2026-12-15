@@ -60,6 +60,8 @@ if (fresh) {
     pg("psql", ["-q", "-d", database, "-c", `INSERT INTO researchers (email) VALUES ('${email.toLowerCase().replace(/'/g, "''")}') ON CONFLICT DO NOTHING`]);
   }
 }
+// A local database made before the signature column existed gets it now (safe to repeat).
+execFileSync(process.execPath, [join(api, "scripts/add-signature.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
 
 const log = name => openSync(join(home, `${name}.log`), "w");
 children.push(spawn("azurite", ["--silent", "--skipApiVersionCheck", "--location", join(home, "azurite"),
