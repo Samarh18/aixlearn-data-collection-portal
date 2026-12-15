@@ -17,7 +17,10 @@ const isResearcher = async (email: string) =>
 function readWho(body: Record<string, unknown>): { email: string; role: Role } | null {
   const email = str(body.email).toLowerCase();
   const role: Role = body.role === "researcher" ? "researcher" : "student";
-  return email.length <= 100 && isTechnion(email) ? { email, role } : null;
+  // Students must use a Technion address. A researcher may use any address, but only one on the researchers list
+  // gets a code (checked below), so this lets no one else in.
+  const shapeOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  return email.length <= 100 && (role === "researcher" ? shapeOk : isTechnion(email)) ? { email, role } : null;
 }
 
 app.http("auth-code", {

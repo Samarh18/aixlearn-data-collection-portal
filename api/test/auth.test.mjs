@@ -175,3 +175,21 @@ test("only listed researchers get a researcher code", async () => {
   psql(`DELETE FROM researchers WHERE email = '${email}'`);
   assert.equal((await call("GET", "/me", { cookie })).status, 401);
 });
+
+test("a researcher may use a non-Technion address, a student may not", async () => {
+  const outside = "outside.researcher@example.com";
+  psql("DELETE FROM rate_limits");
+  const asStudent = await call("POST", "/auth/code", { body: { email: outside, role: "student" } });
+  assert.deepEqual([asStudent.status, asStudent.body.error], [400, "errEmail"]);
+
+  psql("DELETE FROM rate_limits");
+  const unlisted = await call("POST", "/auth/code", { body: { email: outside, role: "researcher" } });
+  assert.deepEqual(unlisted.body, { ok: true });
+  assert.equal(psql(`SELECT count(*) FROM sign_in_codes WHERE email = '${outside}'`), "0");
+
+  psql(`INSERT INTO researchers (email) VALUES ('${outside}') ON CONFLICT DO NOTHING`);
+  const cookie = await signIn(outside, "researcher");
+  assert.equal((await call("GET", "/me", { cookie })).body.role, "researcher");
+  psql(`DELETE FROM researchers WHERE email = '${outside}'`);
+  assert.equal((await call("GET", "/me", { cookie })).status, 401);
+});
