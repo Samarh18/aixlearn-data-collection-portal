@@ -279,61 +279,91 @@ test("withdrawing deletes everything about the student", async () => {
   assert.equal(psql("SELECT count(*) FROM blob_deletions"), "0");
 });
 
-test("researchers manage the questions, and the per-conversation questions are required", async () => {
+test("question versions: drafts, publishing, wording fixes; and the per-conversation questions are required", async () => {
   const r = await signIn(R, "researcher");
-  const ask = (path, body, cookie = r) => call("POST", `/research/questions${path}`, { cookie, body });
+  const sets = path => call("GET", `/research/question-sets${path}`, { cookie: r });
+  const send = (method, path, body, cookie = r) => call(method, `/research/question-sets${path}`, { cookie, body });
   const all = async () => (await call("GET", "/research/questions", { cookie: r })).body.questions;
   const shown = async () => (await call("GET", "/catalog")).body.questions.map(q => q.id);
   const text = { he: "שאלה", ar: "سؤال", en: "Made up question" };
   const opt = n => ({ he: `ה${n}`, ar: `ع${n}`, en: `Choice ${n}` });
+  const live = async scope => (await sets("")).body.sets.find(x => x.scope === scope && x.status === "live");
 
   assert.equal((await call("GET", "/research/questions", { cookie: b })).status, 403);
-  assert.equal((await ask("", { scope: "Profile", type: "text", required: false, text }, b)).status, 403);
-  for (const bad of [
-    { scope: "Nowhere", type: "text", required: true, text },
-    { scope: "Profile", type: "text", required: true, text: { ...text, ar: " " } },
-    { scope: "Profile", type: "choice", required: true, text, options: [opt(1)] },
-    { scope: "Profile", type: "course", required: true, text },
-    { scope: "Profile", type: "text", text },
-  ]) assert.equal((await ask("", bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await send("GET", "", undefined, b)).status, 403);
+  assert.equal((await send("POST", "", { scope: "Each upload", from: "empty" }, b)).status, 403);
+  assert.deepEqual((await sets("")).body.sets.map(x => [x.scope, x.name, x.status]).sort(),
+    [["Each upload", "Version 1", "live"], ["Profile", "Version 1", "live"], ["Survey", "Version 1", "live"]]);
+  const v1 = await live("Each upload");
 
-  const made = (await ask("", { scope: "Each upload", type: "choice", required: true, text, options: [opt(1), opt(2)], other: true })).body.question;
-  assert.equal(made.id, "cq_made_up_question");
-  assert.deepEqual(made.opts.map(o => o.v), ["Choice 1", "Choice 2", "Other"]);
-  assert.ok(made.opts[2].locked);
-  assert.equal((await ask("", { scope: "Each upload", type: "text", required: false, text })).body.question.id, "cq_made_up_question_2");
-  assert.ok((await shown()).includes(made.id));
-
-  // Existing options keep their value when reworded; new ones are added; locked ones can't go.
-  const edited = (await ask(`/${made.id}`, {
-    text: { ...text, en: "Reworded" }, required: false, retired: false,
-    options: [{ ...made.opts[0], en: "First, reworded" }, opt(3), made.opts[2]] })).body.question;
-  assert.deepEqual(edited.opts.map(o => o.v), ["Choice 1", "Choice 3", "Other"]);
-  assert.equal(edited.text.en, "Reworded");
-  assert.equal(edited.required, false);
-  assert.equal((await ask(`/${made.id}`, { text, required: true, retired: false, options: [opt(3), opt(4)] })).status, 400, "locked option removed");
-  assert.equal((await ask(`/${made.id}`, { text, required: true, retired: false, options: [{ ...opt(5), v: "invented" }, opt(6)] })).status, 400);
-  assert.equal((await ask("/nonexistent", { text })).status, 404);
-
-  // Core questions: wording can change, but they can't be retired or made optional.
+  // A live version only allows wording fixes.
   const tool = (await all()).find(q => q.id === "q_tool");
-  const core = (await ask("/q_tool", { text: tool.text, options: tool.opts, required: false, retired: true })).body.question;
-  assert.equal(core.retired, false);
-  assert.equal(core.required, true);
+  const ask = (id, body) => call("POST", `/research/questions/${id}`, { cookie: r, body });
+  const fixed = (await ask("q_tool", { text: { ...tool.text, en: "Which AI tool?" }, options: tool.opts })).body.question;
+  assert.equal(fixed.text.en, "Which AI tool?");
+  assert.equal((await ask("q_tool", { text: tool.text, options: tool.opts.slice(1) })).status, 400, "an option removed");
+  assert.equal((await ask("q_tool", { text: tool.text, options: [...tool.opts].reverse() })).status, 400, "options reordered");
+  assert.equal((await ask("q_tool", { text: { ...tool.text, ar: " " }, options: tool.opts })).status, 400);
+  assert.equal((await ask("nonexistent", { text })).status, 404);
+  await ask("q_tool", { text: tool.text, options: tool.opts });
 
-  // Retiring hides a question from students; restoring brings it back.
-  await ask(`/${made.id}`, { text, required: false, retired: true, options: edited.opts });
-  assert.equal((await shown()).includes(made.id), false);
-  await ask(`/${made.id}`, { text, required: false, retired: false, options: edited.opts });
-  assert.ok((await shown()).includes(made.id));
+  // A new version: only one draft per kind of question; "empty" keeps the core questions.
+  assert.equal((await send("POST", "", { scope: "Nowhere", from: "empty" })).status, 400);
+  const empty = (await send("POST", "", { scope: "Each upload", from: "empty" })).body.set;
+  assert.equal(empty.name, "Version 2");
+  assert.equal((await send("POST", "", { scope: "Each upload", from: "current" })).status, 409);
+  const coreIds = (await sets(`/${empty.id}`)).body.set.questions.map(q => q.id);
+  assert.deepEqual(coreIds.sort(), ["q_course", "q_moed", "q_partner", "q_purpose", "q_reason", "q_tool"]);
+  assert.equal((await send("DELETE", `/${v1.id}`)).status, 409, "a live version can't be deleted");
+  assert.equal((await send("DELETE", `/${empty.id}`)).status, 200);
+  const draft = (await send("POST", "", { scope: "Each upload", from: "current" })).body.set;
+  const start = (await sets(`/${draft.id}`)).body.set.questions;
+  assert.deepEqual(start.map(q => q.id), (await all()).filter(q => q.scope === "Each upload" && !q.retired).map(q => q.id));
 
-  // Order among the questions the researchers added.
-  const order = async () => (await all()).filter(q => !q.core && q.scope === "Each upload").map(q => q.id);
-  assert.deepEqual(await order(), [made.id, `${made.id}_2`]);
-  assert.equal((await ask(`/${made.id}`, { move: "up" })).status, 400, "already first");
-  await ask(`/${made.id}`, { move: "down" });
-  assert.deepEqual(await order(), [`${made.id}_2`, made.id]);
-  assert.match(psql("SELECT string_agg(action || ':' || target, ', ' ORDER BY id) FROM audit_log WHERE action LIKE 'question %'"), /question added:cq_made_up_question.*question moved:cq_made_up_question down/);
+  // Saving: core questions can't be dropped or changed in structure; the draft can be incomplete, publishing can't.
+  const asked = (await send("PUT", `/${draft.id}`, { questions: [
+    { type: "choice", required: true, text: { he: "שאלה", ar: "", en: "Made up question" }, opts: [opt(1), { he: "", ar: "", en: "" }] },
+    { id: "q_tool", type: "text", required: false, text: tool.text, opts: tool.opts },
+  ] })).body.set.questions;
+  assert.equal(asked[0].id, undefined);
+  assert.equal(asked[1].id, "q_tool");
+  assert.equal(asked.find(q => q.id === "q_tool").type, "choice");
+  assert.equal(asked.find(q => q.id === "q_tool").required, true);
+  assert.equal(asked.filter(q => q.core).length, 6, "core questions came back");
+  assert.equal((await send("PUT", `/${draft.id}`, { questions: [{ id: "sv_age", type: "text", text }] })).status, 400, "a question of another kind");
+  assert.equal((await send("PUT", `/${draft.id}`, { questions: [{ type: "multi", text, opts: [] }] })).status, 400, "several answers only in the questionnaire");
+  const blocked = await send("POST", `/${draft.id}/publish`);
+  assert.equal(blocked.status, 400);
+  assert.equal(blocked.body.error, "incomplete");
+  assert.ok(blocked.body.problems.some(x => /Arabic/.test(x)) && blocked.body.problems.some(x => /option 2/.test(x)), blocked.body.problems.join("; "));
+  assert.equal((await live("Each upload")).id, v1.id, "still version 1");
+  assert.equal((await shown()).includes("cq_made_up_question"), false, "students don't see a draft");
+
+  // Complete it and publish: new question gets an id, kept ones keep theirs, the old version is archived.
+  const done = asked.map(q => q.id ? q : { ...q, text, opts: [opt(1), opt(2)] });
+  await send("PUT", `/${draft.id}`, { questions: done.map((q, i) => i ? q : { ...q, text }) });
+  const pub = await send("POST", `/${draft.id}/publish`);
+  assert.equal(pub.status, 200, JSON.stringify(pub.body));
+  const v2 = await live("Each upload");
+  assert.equal(v2.id, draft.id);
+  assert.equal((await sets(`/${v1.id}`)).body.set.status, "archived");
+  assert.ok((await sets(`/${v1.id}`)).body.set.questions.some(q => q.id === "q_tool"));
+  assert.ok((await shown()).includes("cq_made_up_question"));
+  const madeQ = (await all()).find(q => q.id === "cq_made_up_question");
+  assert.deepEqual(madeQ.opts.map(o => o.v), ["Choice 1", "Choice 2"]);
+  assert.equal((await send("PUT", `/${draft.id}`, { questions: [] })).status, 409, "published versions are locked");
+
+  // Next version from the current one: leaving a question out retires it; the answers it had are kept.
+  const next = (await send("POST", "", { scope: "Each upload", from: "current" })).body.set;
+  const keep = (await sets(`/${next.id}`)).body.set.questions.filter(q => q.id !== "cq_made_up_question");
+  await send("PUT", `/${next.id}`, { questions: keep });
+  assert.equal((await send("POST", `/${next.id}/publish`)).status, 200);
+  assert.equal((await shown()).includes("cq_made_up_question"), false);
+  assert.equal(psql("SELECT retired FROM questions WHERE id = 'cq_made_up_question'"), "t");
+  assert.deepEqual((await sets("")).body.sets.filter(x => x.scope === "Each upload").map(x => [x.name, x.status]),
+    [["Version 1", "archived"], ["Version 2", "archived"], ["Version 3", "live"]]);
+  assert.match(psql("SELECT string_agg(action || ':' || target, ', ' ORDER BY id) FROM audit_log WHERE action LIKE 'question %'"),
+    /question wording changed:q_tool.*question version started:Each upload Version 2 \(empty\).*question version published:Each upload Version 2/);
 
   // The real per-conversation questions: all required, answers must be one of the options.
   psql("DELETE FROM questions WHERE NOT core");
@@ -347,6 +377,7 @@ test("researchers manage the questions, and the per-conversation questions are r
   const saved = await upload(b, { ...exam, custom: answers }, chat("alpha"));
   assert.equal(saved.status, 201);
   assert.equal(JSON.parse(psql(`SELECT custom FROM submissions WHERE id = ${Number(saved.body.sid.slice(1))}`)).q_learning_contribution, "3");
+  assert.equal(psql(`SELECT question_set FROM submissions WHERE id = ${Number(saved.body.sid.slice(1))}`), String((await live("Each upload")).id), "stamped with the live version");
 
   // They come out in the conversations CSV, in the order they were added.
   const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "conversations", ids: [saved.body.sid] } })).body.csv.split("\r\n");
@@ -404,17 +435,29 @@ test("the general questionnaire: required before uploading, editable afterwards,
   assert.match(csv[1], /,25-34,Female,Every day,Studying for exams;Other,Debugging,None,,No,False,Social networks;Streaming services,True,True,True$/);
   assert.equal(csv.join("").includes("@"), false);
 
-  // Researchers add a required question: students are asked again. Retiring it lifts that.
-  const ask = (path, body) => call("POST", `/research/questions${path}`, { cookie: r, body });
+  // A new questionnaire version with a required question: students are asked again, and the answers are stamped.
   const text = { he: "שאלה", ar: "سؤال", en: "Added later" };
   const opt = n => ({ he: `ה${n}`, ar: `ع${n}`, en: `Choice ${n}` });
-  assert.equal((await ask("", { scope: "Profile", type: "multi", required: true, text, options: [opt(1), opt(2)] })).status, 400, "several answers only in the questionnaire");
-  assert.equal((await ask("", { scope: "Each upload", type: "note", required: false, text })).status, 400, "text blocks only in the questionnaire");
-  const added = (await ask("", { scope: "Survey", type: "multi", required: true, text, options: [opt(1), opt(2)] })).body.question;
-  assert.equal((await ask("", { scope: "Survey", type: "note", required: true, text: { he: "הערה", ar: "ملاحظة", en: "A note" } })).body.question.required, false, "notes are never required");
-  assert.equal((await survey()).body.done, false);
+  const sets = path => call("GET", `/research/question-sets${path}`, { cookie: r });
+  const send = (method, path, body) => call(method, `/research/question-sets${path}`, { cookie: r, body });
+  const before = (await sets("")).body.sets.find(x => x.scope === "Survey" && x.status === "live");
+  assert.equal(psql(`SELECT question_set FROM surveys WHERE participant_id = ${Number(pid.slice(1))}`), String(before.id));
+  const draft = (await send("POST", "", { scope: "Survey", from: "current" })).body.set;
+  const kept = (await sets(`/${draft.id}`)).body.set.questions;
+  await send("PUT", `/${draft.id}`, { questions: [...kept,
+    { type: "multi", required: true, text, opts: [opt(1), opt(2)] },
+    { type: "note", required: true, text: { he: "הערה", ar: "ملاحظة", en: "A note" }, opts: [] }] });
+  assert.equal((await survey()).body.done, true, "nothing changes until it is published");
+  assert.equal((await send("POST", `/${draft.id}/publish`)).status, 200);
+  const published = (await sets(`/${draft.id}`)).body.set.questions;
+  assert.equal(published.find(q => q.type === "note").required, false, "notes are never required");
+  assert.equal((await survey()).body.done, false, "asked again, only the new question is missing");
   assert.equal((await upload(b, exam, chat("survey two"))).status, 403);
-  await ask(`/${added.id}`, { text, required: true, retired: true, options: added.opts });
+  const added = (await call("GET", "/research/questions", { cookie: r })).body.questions.find(q => q.id === "cq_added_later");
+  assert.equal(added.required, true);
+  const retire = (await send("POST", "", { scope: "Survey", from: "current" })).body.set;
+  await send("PUT", `/${retire.id}`, { questions: (await sets(`/${retire.id}`)).body.set.questions.filter(q => q.id !== "cq_added_later") });
+  assert.equal((await send("POST", `/${retire.id}/publish`)).status, 200);
   assert.equal((await survey()).body.done, true);
   psql("DELETE FROM questions WHERE scope = 'Survey'");
 });

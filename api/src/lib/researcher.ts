@@ -5,7 +5,7 @@ import { getSession, Session } from "./session";
 
 type Handler = (request: HttpRequest, session: Session) => Promise<HttpResponseInit>;
 
-export function researcherRoute(name: string, route: string, methods: ("GET" | "POST")[], handler: Handler) {
+export function researcherRoute(name: string, route: string, methods: ("GET" | "POST" | "PUT" | "DELETE")[], handler: Handler) {
   app.http(name, {
     route, methods, authLevel: "anonymous",
     handler: async (request: HttpRequest) => {

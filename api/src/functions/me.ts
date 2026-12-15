@@ -70,11 +70,12 @@ async function register(session: Session, body: Record<string, unknown>): Promis
       [id, p.first, p.last, encryptId(p.idnum, id), p.backup || null],
     );
     await client.query(
-      `INSERT INTO profiles (participant_id, year, year_other, faculty, faculty_other, gpa, previous_participation, custom)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+      `INSERT INTO profiles (participant_id, year, year_other, faculty, faculty_other, gpa, previous_participation, custom, question_set)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8, (SELECT id FROM question_sets WHERE scope = 'Profile' AND status = 'live'))
        ON CONFLICT (participant_id) DO UPDATE SET year = EXCLUDED.year, year_other = EXCLUDED.year_other,
          faculty = EXCLUDED.faculty, faculty_other = EXCLUDED.faculty_other, gpa = EXCLUDED.gpa,
-         previous_participation = EXCLUDED.previous_participation, custom = EXCLUDED.custom`,
+         previous_participation = EXCLUDED.previous_participation, custom = EXCLUDED.custom,
+         question_set = EXCLUDED.question_set`,
       [id, p.year, p.yearOther || null, p.faculty, p.facultyOther || null, p.gpa, p.prev, p.custom],
     );
     await client.query(
@@ -108,7 +109,7 @@ async function update(session: Session, body: Record<string, unknown>): Promise<
       [id, p.first, p.last, encryptId(p.idnum, id), p.backup || null],
     );
     await client.query(
-      `UPDATE profiles SET year=$2, year_other=$3, faculty=$4, faculty_other=$5, gpa=$6, previous_participation=$7, custom=$8
+      `UPDATE profiles SET year=$2, year_other=$3, faculty=$4, faculty_other=$5, gpa=$6, previous_participation=$7, custom=$8, question_set=(SELECT id FROM question_sets WHERE scope = 'Profile' AND status = 'live')
        WHERE participant_id=$1`,
       [id, p.year, p.yearOther || null, p.faculty, p.facultyOther || null, p.gpa, p.prev, { ...kept, ...p.custom }],
     );

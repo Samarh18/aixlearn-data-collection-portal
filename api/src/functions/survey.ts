@@ -31,8 +31,8 @@ app.http("survey", {
       const kept = Object.fromEntries(Object.entries(before).filter(([key]) => retired.includes(key)));
       const all = { ...kept, ...answers };
       await db().query(
-        `INSERT INTO surveys (participant_id, answers) VALUES ($1, $2)
-         ON CONFLICT (participant_id) DO UPDATE SET answers = $2, updated_at = now()`,
+        `INSERT INTO surveys (participant_id, answers, question_set) VALUES ($1, $2, (SELECT id FROM question_sets WHERE scope = 'Survey' AND status = 'live'))
+         ON CONFLICT (participant_id) DO UPDATE SET answers = $2, question_set = EXCLUDED.question_set, updated_at = now()`,
         [person.id, JSON.stringify(all)]);
       return { jsonBody: { answers: all, done: surveyDone(all, questions) } };
     }

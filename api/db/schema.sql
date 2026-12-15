@@ -32,6 +32,24 @@ CREATE TABLE questions (
   CHECK (NOT (core AND retired))
 );
 
+-- Versions of the questions. `questions` above always holds the LIVE questions (what students see). A set row
+-- is one version of one kind of question (scope): the live one has no copy of its own; a draft is the researchers'
+-- working copy (questions = list); an archived one is the snapshot taken when a newer version replaced it.
+CREATE TABLE question_sets (
+  id           integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  scope        text NOT NULL CHECK (scope IN ('Profile','Each upload','Survey')),
+  name         text NOT NULL,
+  status       text NOT NULL CHECK (status IN ('draft','live','archived')),
+  based_on     integer REFERENCES question_sets,
+  questions    jsonb,
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  published_at timestamptz
+);
+CREATE UNIQUE INDEX question_sets_one_live ON question_sets (scope) WHERE status = 'live';
+CREATE UNIQUE INDEX question_sets_one_draft ON question_sets (scope) WHERE status = 'draft';
+INSERT INTO question_sets (scope, name, status, published_at)
+  VALUES ('Profile','Version 1','live',now()), ('Survey','Version 1','live',now()), ('Each upload','Version 1','live',now());
+
 CREATE TABLE researchers (
   email text PRIMARY KEY CHECK (email = lower(email))
 );
@@ -65,7 +83,8 @@ CREATE TABLE profiles (
   faculty_other          text CHECK (char_length(faculty_other) <= 40),
   gpa                    numeric(5,2) CHECK (gpa BETWEEN 0 AND 100),
   previous_participation text,
-  custom                 jsonb NOT NULL DEFAULT '{}'
+  custom                 jsonb NOT NULL DEFAULT '{}',
+  question_set           integer REFERENCES question_sets   -- the version of the profile questions the answers were given under
 );
 
 CREATE TABLE consents (
@@ -95,6 +114,7 @@ CREATE TABLE submissions (
   joint             boolean,
   assignment_no     integer CHECK (assignment_no BETWEEN 1 AND 999),   -- optional, assignments only
   custom            jsonb NOT NULL DEFAULT '{}',
+  question_set      integer REFERENCES question_sets,   -- the version of the per-conversation questions answered
   turns             integer NOT NULL CHECK (turns > 0),
   -- What the file checker found, for the researchers' analysis.
   format            text CHECK (format IN ('A','B')),
@@ -233,5 +253,6 @@ CREATE TABLE health_checks (
 CREATE TABLE surveys (
   participant_id bigint PRIMARY KEY REFERENCES participants ON DELETE CASCADE,
   answers        jsonb NOT NULL DEFAULT '{}',
+  question_set   integer REFERENCES question_sets,   -- the version of the questionnaire the answers were given under
   updated_at     timestamptz NOT NULL DEFAULT now()
 );

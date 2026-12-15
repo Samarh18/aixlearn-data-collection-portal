@@ -1,96 +1,154 @@
-// Questions tab.
+// Questions tab: three sets of questions (profile, general questionnaire, per-conversation), each with versions.
+// One version of each set is live (what students see). New versions are prepared as a draft and published when ready.
+// A live version only allows wording fixes, so every answer keeps the meaning it had when it was given.
 
-// Saving: on the live site every change is sent to the server. A question that isn't complete yet
-// (a blank option, a missing language) stays on the page as a draft and is saved once it is.
 const hasOpts=x=>x.type==="choice"||x.type==="multi";
 const qComplete=x=>["he","ar","en"].every(l=>(x.text[l]||"").trim())&&(!hasOpts(x)||(x.opts.length>=2&&x.opts.every(o=>["he","ar","en"].every(l=>(o[l]||"").trim()))));
-async function qSync(x){
- if(!LIVE)return true;
- const note=document.querySelector(`[data-draft="${x.id}"]`);
- if(!qComplete(x)){x.draft=true;if(note)note.hidden=false;return false}
- x.draft=false;if(note)note.hidden=true;
- const opts=x.opts.map(({v,he,ar,en,isNew})=>isNew?{he,ar,en}:{v,he,ar,en});
- const r=x.saved?await api("POST","/research/questions/"+encodeURIComponent(x.id),{text:x.text,required:x.required,retired:x.retired,options:opts})
-  :await api("POST","/research/questions",{scope:x.scope,type:x.type,required:x.required,text:x.text,options:opts.filter(o=>o.v!==OTHER),other:x.opts.some(o=>o.v===OTHER)});
- if(!r.ok){toast("Couldn't save this question. Check every field is filled in.");return false}
- const was=x.id;Object.assign(x,r.data.question,{saved:true,draft:false});
- if(was!==x.id)render();
- toast("Saved.");return true;
-}
-const qMovable=(x,i,dir)=>{for(let j=i+dir;j>=0&&j<questions.length;j+=dir)if(questions[j].scope===x.scope&&!questions[j].core)return j;return -1};
 const TYPE_LABEL={choice:"Multiple choice",multi:"Several answers",text:"Short text",number:"Number",course:"Course list",note:"Text only"};
-// One group of questions that can be folded away. How many there are is shown beside the heading.
-const qSection=(key,title,sub,scope,body)=>{const n=questions.filter(x=>x.scope===scope&&!x.retired&&x.type!=="note").length;
- return `<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title} <span class="muted" style="font-weight:400">${sub} · ${n} question${n===1?"":"s"}</span></h3></summary>${body}</details>`};
-function qView(){
- const card=(x,i)=>`<div class="qcard ${x.retired?"retired":""}">
-  <div class="qhead"><div class="row" style="gap:6px"><span class="chip neutral">${TYPE_LABEL[x.type]}</span>${x.core?'<span class="chip acc">Core question</span>':'<span class="chip ok">Added by you</span>'}${x.type==="note"?"":x.required?'<span class="chip neutral">Required</span>':'<span class="chip neutral">Optional</span>'}${x.retired?'<span class="chip err">Retired</span>':""}</div>
-   ${x.core?"":`<div class="row" style="gap:6px">${x.type==="note"?"":`<button class="btn ghost small" data-req="${i}">Make ${x.required?"optional":"required"}</button>`}${qMovable(x,i,-1)>=0?`<button class="btn ghost small" data-move="${i}" data-dir="-1" aria-label="Move up">↑</button>`:""}${qMovable(x,i,1)>=0?`<button class="btn ghost small" data-move="${i}" data-dir="1" aria-label="Move down">↓</button>`:""}<button class="btn ghost small" data-retire="${i}">${x.retired?"Restore":"Retire"}</button></div>`}</div>
-  <p class="muted" data-draft="${x.id}" style="font-size:13px" ${x.draft?"":"hidden"}>Not saved yet: fill in every language and every option and it saves.</p>
+const Q_SETS=[
+ ["Profile","q-profile","Profile questions","asked once, at sign-up"],
+ ["Survey","q-survey","General questionnaire","asked once after registering; students can edit their answers later"],
+ ["Each upload","q-upload","Per-conversation questions","asked with every file"]];
+
+// qSets: every version of every set (no questions inside). qCur[scope]: the draft or archived version being looked at
+// (nothing = the live version, whose questions are the global `questions`). qDlg: the "start a new version" box.
+let qSets=[],qCur={},qDlg=null,qErr={};
+const qList=sc=>qSets.filter(s=>s.scope===sc).sort((a,b)=>b.id-a.id);
+const qLive=sc=>qSets.find(s=>s.scope===sc&&s.status==="live");
+const qDraft=sc=>qSets.find(s=>s.scope===sc&&s.status==="draft");
+const qRows=sc=>qCur[sc]?qCur[sc].questions:questions.filter(x=>x.scope===sc&&!x.retired);
+const qMode=sc=>qCur[sc]?qCur[sc].status:"live";
+// The test page (no server) has one live version of each set and can't keep others.
+function qMockSets(){if(!qSets.length)qSets=Q_SETS.map(([sc],i)=>({id:i+1,scope:sc,name:"Version 1",status:"live"}))}
+
+async function qLoadSets(){
+ const r=await api("GET","/research/question-sets");
+ if(r.ok)qSets=r.data.sets;
+}
+// Look at one version of a set: the live one, or a draft or archived one fetched from the server.
+async function qPick(sc,id){
+ delete qErr[sc];
+ const s=qSets.find(x=>x.id===id);
+ if(!s||s.status==="live"){delete qCur[sc];return render()}
+ const r=await api("GET","/research/question-sets/"+id);
+ if(!r.ok)return toast("Couldn't open this version.");
+ qCur[sc]={...r.data.set,questions:r.data.set.questions.map(x=>({...x,opts:x.opts||[]}))};
+ render();
+}
+async function qReloadLive(){
+ const[qs]=await Promise.all([api("GET","/research/questions"),qLoadSets()]);
+ if(qs.ok)questions.splice(0,questions.length,...qs.data.questions.map(x=>({...x,saved:true})));
+}
+
+// Draft: every change is sent to the server as the whole working copy. Wording may be incomplete until it is published.
+async function qPut(sc){
+ const s=qCur[sc];if(!LIVE||!s)return;
+ const r=await api("PUT","/research/question-sets/"+s.id,{questions:s.questions.map(({id,tmp,type,text,opts,required})=>
+  ({id,tmp,type,text,required,opts:opts.map(({v,he,ar,en,locked})=>({v,he,ar,en,locked}))}))});
+ toast(r.ok?"Draft saved.":"Couldn't save the draft.");
+}
+// Live: wording fixes only.
+async function qFix(x){
+ if(!LIVE)return;
+ if(!qComplete(x))return toast("Fill in every language and every option first.");
+ const r=await api("POST","/research/questions/"+encodeURIComponent(x.id),{text:x.text,options:x.opts.map(({v,he,ar,en})=>({v,he,ar,en}))});
+ toast(r.ok?"Wording saved.":"Couldn't save this wording.");
+}
+
+const qMovable=(rows,i,dir)=>{for(let j=i+dir;j>=0&&j<rows.length;j+=dir)if(!rows[j].core)return j;return -1};
+
+function qCard(x,i,sc,mode){
+ const rows=qRows(sc),draft=mode==="draft",locked=mode==="archived",at=`data-sc="${esc(sc)}" data-i="${i}"`,dis=locked?" disabled":"";
+ const hasOther=x.opts.some(o=>o.v===OTHER);
+ return `<div class="qcard">
+  <div class="qhead"><div class="row" style="gap:6px"><span class="chip neutral">${TYPE_LABEL[x.type]}</span>${x.core?'<span class="chip acc">Core question</span>':""}${x.type==="note"?"":x.required?'<span class="chip neutral">Required</span>':'<span class="chip neutral">Optional</span>'}${draft&&!qComplete(x)?'<span class="chip err">Needs wording</span>':""}</div>
+   ${draft&&!x.core?`<div class="row" style="gap:6px">${x.type==="note"?"":`<button class="btn ghost small" data-req ${at}>Make ${x.required?"optional":"required"}</button>`}${qMovable(rows,i,-1)>=0?`<button class="btn ghost small" data-move="-1" ${at} aria-label="Move up">↑</button>`:""}${qMovable(rows,i,1)>=0?`<button class="btn ghost small" data-move="1" ${at} aria-label="Move down">↓</button>`:""}<button class="btn ghost small" data-rm ${at}>Remove</button></div>`:""}</div>
   <div class="qlangs">
-   <label>HE<input type="text" dir="rtl" lang="he" data-q="${i}" data-l="he" maxlength="160" value="${esc(x.text.he)}"></label>
-   <label>AR<input type="text" dir="rtl" lang="ar" data-q="${i}" data-l="ar" maxlength="160" value="${esc(x.text.ar)}"></label>
-   <label>EN<input type="text" dir="ltr" data-q="${i}" data-l="en" maxlength="160" value="${esc(x.text.en)}"></label>
+   <label>HE<input type="text" dir="rtl" lang="he" data-q data-l="he" ${at} maxlength="300" value="${esc(x.text.he)}"${dis}></label>
+   <label>AR<input type="text" dir="rtl" lang="ar" data-q data-l="ar" ${at} maxlength="300" value="${esc(x.text.ar)}"${dis}></label>
+   <label>EN<input type="text" dir="ltr" data-q data-l="en" ${at} maxlength="300" value="${esc(x.text.en)}"${dis}></label>
   </div>
   ${hasOpts(x)?`<div class="opts"><div class="optrow opthead"><span>Option · HE</span><span>AR</span><span>EN</span><span></span></div>
-   ${x.opts.map((o,j)=>`<div class="optrow"><input type="text" dir="rtl" data-o="${i}.${j}" data-l="he" maxlength="60" value="${esc(o.he)}" aria-label="Option ${j+1} Hebrew"><input type="text" dir="rtl" data-o="${i}.${j}" data-l="ar" maxlength="60" value="${esc(o.ar)}" aria-label="Option ${j+1} Arabic"><input type="text" data-o="${i}.${j}" data-l="en" maxlength="60" value="${esc(o.en)}" aria-label="Option ${j+1} English"><button class="iconbtn" data-odel="${i}.${j}" ${o.locked?`disabled title="The form's logic uses this option"`:`title="Remove option"`} aria-label="Remove option">${o.locked?LOCK_ICON:X_ICON}</button></div>`).join("")}
-   <div class="row"><button class="btn ghost small" data-oadd="${i}">+ Add option</button></div></div>`:""}
+   ${x.opts.map((o,j)=>`<div class="optrow"><input type="text" dir="rtl" data-o="${j}" data-l="he" ${at} maxlength="60" value="${esc(o.he)}" aria-label="Option ${j+1} Hebrew"${dis}><input type="text" dir="rtl" data-o="${j}" data-l="ar" ${at} maxlength="60" value="${esc(o.ar)}" aria-label="Option ${j+1} Arabic"${dis}><input type="text" data-o="${j}" data-l="en" ${at} maxlength="60" value="${esc(o.en)}" aria-label="Option ${j+1} English"${dis}>${draft?`<button class="iconbtn" data-odel="${j}" ${at} ${o.locked?`disabled title="The form's logic uses this option"`:`title="Remove option"`} aria-label="Remove option">${o.locked?LOCK_ICON:X_ICON}</button>`:`<span>${o.locked?LOCK_ICON:""}</span>`}</div>`).join("")}
+   ${draft?`<div class="row" style="gap:6px"><button class="btn ghost small" data-oadd ${at}>+ Add option</button>${hasOther?"":`<button class="btn ghost small" data-oother ${at}>+ Add "Other" with a text box</button>`}</div>`:""}</div>`:""}
   ${x.type==="course"?'<p class="muted" style="font-size:13px">The options come from the course list in Courses & rounds.</p>':""}
  </div>`;
- const grp=sc=>questions.map((x,i)=>x.scope===sc?card(x,i):"").join("");
+}
+
+// One group of questions that can be folded away, with its version picker.
+function qSection(sc,key,title,sub){
+ const mode=qMode(sc),rows=qRows(sc),list=qList(sc),draft=qDraft(sc);
+ const n=rows.filter(x=>x.type!=="note").length;
+ const label=s=>`${s.name} · ${s.status}`;
+ const banner=mode==="draft"?`<div class="note" role="status"><b>Draft: students don't see this yet.</b> Prepare the questions, then publish.
+   <div class="row" style="gap:8px;margin-top:8px"><button class="btn small" data-publish="${esc(sc)}">Publish</button><button class="btn ghost small" data-undraft="${esc(sc)}">Delete draft</button></div>
+   ${(qErr[sc]||[]).length?`<ul class="qprob">${qErr[sc].map(p=>`<li>${esc(p)}</li>`).join("")}</ul>`:""}</div>`
+  :mode==="archived"?`<div class="note" role="status">An earlier version, kept for the record. It can't be changed.</div>`
+  :`<div class="note" role="status">This version is live. You can fix wording here (typos, clearer phrasing). To add, remove or reorder questions, or change options, start a new version.</div>`;
+ const dlg=qDlg===sc?`<div class="panel stack" role="group" aria-label="Start a new version">
+   <h3>Start a new version of ${esc(title.toLowerCase())}</h3>
+   <label class="check"><input type="radio" name="qfrom" value="current" checked><span>Copy the current version (${esc(qLive(sc)?.name||"Version 1")}) and change it</span></label>
+   <label class="check"><input type="radio" name="qfrom" value="empty"><span>Start empty (only the core questions the forms and analysis depend on)</span></label>
+   <div class="row" style="gap:8px"><button class="btn small" data-create="${esc(sc)}">Create draft</button><button class="btn ghost small" data-cancel>Cancel</button></div></div>`:"";
+ const add=mode==="draft"?`<div class="row" style="gap:8px"><select id="nq-type-${key}" aria-label="Type of the new question">
+   <option value="choice">Multiple choice</option>${sc==="Survey"?'<option value="multi">Several answers</option>':""}<option value="text">Short text</option><option value="number">Number</option>${sc==="Survey"?'<option value="note">Text only, no answer</option>':""}</select>
+   <button class="btn ghost small" data-add="${esc(sc)}" data-key="${key}">+ Add a question</button></div>`:"";
+ const current=qCur[sc]?qCur[sc].id:qLive(sc)?.id;
+ return `<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title} <span class="muted" style="font-weight:400">${sub} · ${n} question${n===1?"":"s"}</span></h3></summary>
+  <div class="stack">
+   <div class="row" style="gap:8px;flex-wrap:wrap;align-items:flex-end"><label class="f" style="margin:0"><span class="lt">Version</span><select data-ver="${esc(sc)}">${list.map(s=>`<option value="${s.id}"${s.id===current?" selected":""}>${esc(label(s))}</option>`).join("")}</select></label>
+    <button class="btn ghost small" data-new="${esc(sc)}"${draft?` disabled title="There is already a draft: publish it or delete it first"`:""}>Start a new version</button></div>
+   ${dlg}${banner}${add}
+   ${rows.map((x,i)=>qCard(x,i,sc,mode)).join("")}
+  </div></details>`;
+}
+function qView(){
+ qMockSets();
  return `<div class="stack">
-  <div class="note">Every question has Hebrew, Arabic and English wording. Edits apply to new answers only. Retiring a question hides it from students and keeps every past answer. Core questions and locked options can't be removed because uploads, file names and the analysis depend on them. You can still reword them.</div>
-  <div class="panel stack"><h3>Add a question</h3>
-   <div class="grid3">
-    <label class="f"><span class="lt">Where it's asked</span><select id="nq-scope"><option value="Profile">Profile (asked once)</option><option value="Each upload">With every conversation</option><option value="Survey">General questionnaire (asked once)</option></select></label>
-    <label class="f"><span class="lt">Answer type</span><select id="nq-type"><option value="choice">Multiple choice</option><option value="multi">Several answers (questionnaire only)</option><option value="text">Short text</option><option value="number">Number</option><option value="note">Text only, no answer (questionnaire only)</option></select></label>
-    <label class="f"><span class="lt">Required</span><select id="nq-req"><option value="1">Required</option><option value="0">Optional</option></select></label>
-   </div>
-   <div class="qlangs">
-    <label>HE<input type="text" id="nq-he" dir="rtl" maxlength="160" placeholder="נוסח השאלה בעברית"></label>
-    <label>AR<input type="text" id="nq-ar" dir="rtl" maxlength="160" placeholder="نص السؤال بالعربية"></label>
-    <label>EN<input type="text" id="nq-en" maxlength="160" placeholder="Question wording in English"></label>
-   </div>
-   <div id="nq-opts" class="opts" hidden><div class="optrow opthead"><span>Option · HE</span><span>AR</span><span>EN</span><span></span></div>
-    <div id="nq-rows"></div><div class="row"><button class="btn ghost small" id="nq-oadd" type="button">+ Add option</button></div></div>
-   <label class="check" id="nq-other-wrap"><input type="checkbox" id="nq-other"><span>Include an "Other" option with a text box</span></label>
-   <div class="row"><button class="btn small" id="nq-add">Add question</button></div>
-  </div>
-  ${qSection("q-profile","Profile questions","asked once, at sign-up","Profile",grp("Profile"))}
-  ${qSection("q-survey","General questionnaire","asked once after registering; students can edit their answers later","Survey",grp("Survey"))}
-  ${qSection("q-upload","Per-conversation questions","asked with every file","Each upload",grp("Each upload"))}
+  <div class="note">Every question has Hebrew, Arabic and English wording. Students see the live version of each set. Answers are kept with the version they were given under, and a question that stays in a new version keeps its place in the analysis. Core questions and locked options can't be removed because uploads, file names and the analysis depend on them.</div>
+  ${Q_SETS.map(([sc,key,title,sub])=>qSection(sc,key,title,sub)).join("")}
  </div>`;
 }
-const nqRow=()=>`<div class="optrow"><input type="text" dir="rtl" class="nq-o" data-l="he" maxlength="60" aria-label="Option Hebrew"><input type="text" dir="rtl" class="nq-o" data-l="ar" maxlength="60" aria-label="Option Arabic"><input type="text" class="nq-o" data-l="en" maxlength="60" aria-label="Option English"><span></span></div>`;
+
+const qFromEl=el=>{const sc=el.dataset.sc,rows=qRows(sc);return{sc,rows,i:+el.dataset.i,x:rows[+el.dataset.i]}};
 function bindQuestions(){
  bindAnalysisSections();
- document.querySelectorAll("[data-q]").forEach(inp=>inp.onchange=()=>{const x=questions[inp.dataset.q];x.text[inp.dataset.l]=inp.value;qSync(x)});
- document.querySelectorAll("[data-o]").forEach(inp=>inp.onchange=()=>{const[i,j]=inp.dataset.o.split(".").map(Number);questions[i].opts[j][inp.dataset.l]=inp.value;qSync(questions[i])});
- document.querySelectorAll("[data-oadd]").forEach(b=>b.onclick=()=>{const x=questions[+b.dataset.oadd];const o={v:"opt_"+(++optSeq),he:"",ar:"",en:"",isNew:true};const oi=x.opts.findIndex(z=>z.v===OTHER);oi>=0?x.opts.splice(oi,0,o):x.opts.push(o);x.draft=LIVE;render()});
- document.querySelectorAll("[data-odel]").forEach(b=>b.onclick=async()=>{const[i,j]=b.dataset.odel.split(".").map(Number);const x=questions[i];x.opts.splice(j,1);render();await qSync(x);render()});
- document.querySelectorAll("[data-retire]").forEach(b=>b.onclick=async()=>{const x=questions[b.dataset.retire];x.retired=!x.retired;if(!await qSync(x)&&LIVE)x.retired=!x.retired;render()});
- document.querySelectorAll("[data-req]").forEach(b=>b.onclick=async()=>{const x=questions[b.dataset.req];x.required=!x.required;if(!await qSync(x)&&LIVE)x.required=!x.required;render()});
- document.querySelectorAll("[data-move]").forEach(b=>b.onclick=async()=>{const i=+b.dataset.move,dir=+b.dataset.dir,j=qMovable(questions[i],i,dir);if(j<0)return;
-  if(LIVE&&questions[i].saved){const r=await api("POST","/research/questions/"+encodeURIComponent(questions[i].id),{move:dir<0?"up":"down"});if(!r.ok)return toast("Couldn't move this question.")}
-  [questions[i],questions[j]]=[questions[j],questions[i]];render()});
- const nt=$("#nq-type");if(nt){
-  const rows=$("#nq-rows");rows.innerHTML=nqRow()+nqRow();
-  const sc=$("#nq-scope"),sync=()=>{
-   const survey=sc.value==="Survey";
-   [...nt.options].forEach(o=>{o.hidden=o.disabled=(o.value==="multi"||o.value==="note")&&!survey});
-   if(nt.selectedOptions[0].disabled)nt.value="choice";
-   const opts=nt.value==="choice"||nt.value==="multi";
-   $("#nq-other-wrap").hidden=!opts;$("#nq-opts").hidden=!opts;$("#nq-req").closest("label").hidden=nt.value==="note"};
-  nt.onchange=sync;sc.onchange=sync;sync();
-  $("#nq-oadd").onclick=()=>rows.insertAdjacentHTML("beforeend",nqRow());
-  $("#nq-add").onclick=async()=>{const he=$("#nq-he").value.trim(),ar=$("#nq-ar").value.trim(),en=$("#nq-en").value.trim();const bad=[];if(!he)bad.push($("#nq-he"));if(!ar)bad.push($("#nq-ar"));if(!en)bad.push($("#nq-en"));if(bad.length){flag(bad);return toast("Write the question in all three languages.")}
-   const type=nt.value,x={id:"cq_"+(++qSeq),scope:$("#nq-scope").value,type,required:$("#nq-req").value==="1",retired:false,core:false,text:{he,ar,en},opts:[],saved:false};
-   if(type==="note")x.required=false;
-   if(type==="choice"||type==="multi"){
-    x.opts=[...rows.querySelectorAll(".optrow")].map(r=>({v:"opt_"+(++optSeq),isNew:true,he:r.querySelector('[data-l="he"]').value.trim(),ar:r.querySelector('[data-l="ar"]').value.trim(),en:r.querySelector('[data-l="en"]').value.trim()})).filter(o=>o.he||o.ar||o.en);
-    if(x.opts.length<2||!x.opts.every(o=>o.he&&o.ar&&o.en)){flag([...rows.querySelectorAll(".nq-o")].filter(i=>!i.value.trim()));return toast("Give at least two options, each in all three languages.")}
-    if($("#nq-other").checked)x.opts.push({v:OTHER,he:"אחר",ar:"آخر",en:"Other",locked:true});
-   }
-   if(LIVE){const ok=await qSync(x);if(!ok)return}
-   questions.push(x);toast(LIVE?"Question added.":"Question added (this test page doesn't save it).");render()}}
+ // Wording: a live version sends a wording fix, a draft saves the working copy.
+ const saved=async(sc,x)=>{qMode(sc)==="draft"?await qPut(sc):await qFix(x)};
+ document.querySelectorAll("[data-q]").forEach(inp=>inp.onchange=()=>{const{sc,x}=qFromEl(inp);x.text[inp.dataset.l]=inp.value;saved(sc,x)});
+ document.querySelectorAll("[data-o]").forEach(inp=>inp.onchange=()=>{const{sc,x}=qFromEl(inp);x.opts[+inp.dataset.o][inp.dataset.l]=inp.value;saved(sc,x)});
+ document.querySelectorAll("[data-ver]").forEach(sel=>sel.onchange=()=>qPick(sel.dataset.ver,+sel.value));
+ document.querySelectorAll("[data-new]").forEach(b=>b.onclick=()=>{
+  if(!LIVE)return toast("This test page doesn't keep versions.");
+  qDlg=b.dataset.new;render()});
+ const cancel=document.querySelector("[data-cancel]");if(cancel)cancel.onclick=()=>{qDlg=null;render()};
+ document.querySelectorAll("[data-create]").forEach(b=>b.onclick=()=>busy(b,async()=>{
+  const sc=b.dataset.create,from=document.querySelector('input[name="qfrom"]:checked').value;
+  const r=await api("POST","/research/question-sets",{scope:sc,from});
+  if(!r.ok)return toast(r.error==="draftExists"?"There is already a draft of this set.":"Couldn't start a new version.");
+  qDlg=null;await qLoadSets();await qPick(sc,r.data.set.id);toast(`${r.data.set.name} started as a draft.`)}));
+ document.querySelectorAll("[data-undraft]").forEach(b=>b.onclick=()=>busy(b,async()=>{
+  const sc=b.dataset.undraft,s=qCur[sc];
+  if(!confirm(`Delete the draft ${s.name}? Its changes are lost. Students and the live version aren't affected.`))return;
+  const r=await api("DELETE","/research/question-sets/"+s.id);
+  if(!r.ok)return toast("Couldn't delete the draft.");
+  delete qCur[sc];delete qErr[sc];await qLoadSets();render();toast("Draft deleted.")}));
+ document.querySelectorAll("[data-publish]").forEach(b=>b.onclick=()=>busy(b,async()=>{
+  const sc=b.dataset.publish,s=qCur[sc];
+  if(!confirm(`Publish ${s.name}? Students see it right away. The current live version is kept as an archive.`))return;
+  const r=await api("POST",`/research/question-sets/${s.id}/publish`);
+  if(!r.ok){qErr[sc]=r.data.problems||["Couldn't publish."];return render()}
+  delete qCur[sc];delete qErr[sc];await qReloadLive();render();toast(`${s.name} is live.`)}));
+ // Draft structure.
+ const edit=async(el,change)=>{const{sc,rows,i,x}=qFromEl(el);change(x,rows,i);await qPut(sc);render()};
+ document.querySelectorAll("[data-req]").forEach(b=>b.onclick=()=>edit(b,x=>{x.required=!x.required}));
+ document.querySelectorAll("[data-rm]").forEach(b=>b.onclick=()=>edit(b,(x,rows,i)=>{rows.splice(i,1)}));
+ document.querySelectorAll("[data-move]").forEach(b=>b.onclick=()=>edit(b,(x,rows,i)=>{const j=qMovable(rows,i,+b.dataset.move);if(j>=0)[rows[i],rows[j]]=[rows[j],rows[i]]}));
+ document.querySelectorAll("[data-oadd]").forEach(b=>b.onclick=()=>edit(b,x=>{const o={he:"",ar:"",en:"",locked:false},oi=x.opts.findIndex(z=>z.v===OTHER);oi>=0?x.opts.splice(oi,0,o):x.opts.push(o)}));
+ document.querySelectorAll("[data-oother]").forEach(b=>b.onclick=()=>edit(b,x=>{x.opts.push({v:OTHER,he:"אחר",ar:"آخر",en:OTHER,locked:true})}));
+ document.querySelectorAll("[data-odel]").forEach(b=>b.onclick=()=>edit(b,x=>{x.opts.splice(+b.dataset.odel,1)}));
+ document.querySelectorAll("[data-add]").forEach(b=>b.onclick=async()=>{
+  const sc=b.dataset.add,type=document.getElementById("nq-type-"+b.dataset.key).value,blank=()=>({he:"",ar:"",en:"",locked:false});
+  qCur[sc].questions.push({tmp:"n"+Date.now().toString(36),type,text:{he:"",ar:"",en:""},opts:hasOpts({type})?[blank(),blank()]:[],core:false,required:type!=="note"});
+  await qPut(sc);render()});
 }
