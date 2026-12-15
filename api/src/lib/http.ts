@@ -6,10 +6,10 @@ export const fail = (status: number, error: string, extra: object = {}): HttpRes
 });
 
 // JSON only (a plain cross-site form can't send it), and small.
-export async function readJson(request: HttpRequest): Promise<Record<string, unknown> | null> {
+export async function readJson(request: HttpRequest, maxChars = 20_000): Promise<Record<string, unknown> | null> {
   if (!request.headers.get("content-type")?.startsWith("application/json")) return null;
   const text = await request.text();
-  if (text.length > 20_000) return null;
+  if (text.length > maxChars) return null;
   try {
     const body: unknown = JSON.parse(text);
     return body && typeof body === "object" && !Array.isArray(body) ? (body as Record<string, unknown>) : null;

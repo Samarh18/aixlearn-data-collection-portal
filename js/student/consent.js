@@ -1,32 +1,41 @@
 // Consent page: the approved text (Hebrew only), the separate grades box, and the drawn signature.
 // Nothing is saved until registration is submitted, together with the profile.
 
+// Bold the opening words of the paragraphs that start with a heading-like phrase (formatting only: the text is the approved text).
+const CONSENT_LEADS=["חשוב להדגיש","הסיכונים והתועלות שבמחקר זה הן:","השתתפותך במחקר זה תזכה אותך בתמורה סמלית:","תשובותיך הינן חסויות:","ההשתתפות במחקר הינה בהתנדבות:","אם יש לך שאלות:"];
+function lead(p){const l=CONSENT_LEADS.find(x=>p.startsWith(x));return l?`<b>${l}</b>${p.slice(l.length)}`:p}
 function consentView(){
  const C=CONSENT_HE,c=S.consent;
  const contact=`<bdi dir="ltr">${esc(CONTACT)}</bdi>`;
  return `<div class="stack reg">
   ${stepsBar("consent")}
-  <div class="panel stack">
-   <h2 dir="rtl" lang="he">${esc(C.title)}</h2>
+  <div class="panel stack consent-panel">
+   <header class="consent-head" dir="rtl" lang="he">
+    <h2>${esc(C.title)}</h2>
+    <p class="consent-sub">${esc(C.meta[0][1])}</p>
+    <p class="consent-by"><b>${esc(C.meta[1][0])}</b> ${esc(C.meta[1][1])}</p>
+   </header>
    <article class="consent-doc" dir="rtl" lang="he" tabindex="0" aria-label="${esc(C.title)}">
-    <h3>${esc(C.meta[0][1])}</h3>
-    <p><b>${esc(C.meta[1][0])}</b> ${esc(C.meta[1][1])}</p>
-    ${C.paras.map(p=>`<p>${esc(p)}</p>`).join("")}
-    <p>${esc(C.questions).replace("{email}",contact)}</p>
+    ${C.paras.map(p=>`<p>${lead(esc(p))}</p>`).join("")}
+    <p>${lead(esc(C.questions)).replace("{email}",contact)}</p>
    </article>
-   <label class="check" dir="rtl" lang="he"><input type="checkbox" id="c-grades" ${c.grades?"checked":""}><span>${esc(C.gradesLabel)}</span></label>
-   <p class="consent-decl" dir="rtl" lang="he"><b>${esc(C.declarationLabel)}</b> ${esc(C.declaration)}</p>
+   <div class="consent-act">
+    <label class="check" dir="rtl" lang="he"><input type="checkbox" id="c-grades" ${c.grades?"checked":""}><span>${esc(C.gradesLabel)}</span></label>
+    <p class="consent-decl" dir="rtl" lang="he"><b>${esc(C.declarationLabel)}</b> ${esc(C.declaration)}</p>
    <div class="sigbox">
     <div class="sig-top"><span class="lt">${t("sigLabel")}${STAR}</span><button class="linkbtn" id="sig-clear" type="button">${t("sigClear")}</button></div>
     <canvas id="sig" role="img" aria-label="${esc(t("sigLabel"))}"></canvas>
     <p class="hint">${t("sigHint")}</p>
     <p class="hint">${t("sigDate")}: <bdi dir="ltr">${new Date().toLocaleDateString("en-GB")}</bdi></p>
    </div>
+   </div>
   </div>
   <div id="cs-err" class="result err" role="alert" hidden></div>
   <div class="row"><button class="btn" id="cs-agree">${t("consentContinue")}</button><button class="btn ghost" id="cs-back" type="button">${t("backBtn")}</button></div>
  </div>`;
 }
+// The signature is saved at a fixed size (not the screen's pixel density), so the file stays small.
+function exportSignature(cv,w,h){const o=document.createElement("canvas");o.width=600;o.height=Math.round(600*h/w);const x=o.getContext("2d");x.fillStyle="#fff";x.fillRect(0,0,o.width,o.height);x.drawImage(cv,0,0,o.width,o.height);return o.toDataURL("image/png")}
 function bindConsent(){
  const c=S.consent,cv=$("#sig"),err=$("#cs-err");
  const ratio=window.devicePixelRatio||1,w=Math.max(cv.clientWidth,280),h=170;
@@ -40,7 +49,7 @@ function bindConsent(){
  const at=e=>{const r=cv.getBoundingClientRect();return[(e.clientX-r.left)*w/r.width,(e.clientY-r.top)*h/r.height]};
  cv.onpointerdown=e=>{e.preventDefault();cv.setPointerCapture(e.pointerId);last=at(e);x.beginPath();x.moveTo(...last);x.lineTo(last[0]+.1,last[1]);x.stroke()};
  cv.onpointermove=e=>{if(!last)return;const p=at(e);x.beginPath();x.moveTo(...last);x.lineTo(...p);x.stroke();c.len+=Math.hypot(p[0]-last[0],p[1]-last[1]);last=p};
- const end=()=>{if(!last)return;last=null;c.signature=cv.toDataURL("image/png");err.hidden=true;cv.classList.remove("invalid")};
+ const end=()=>{if(!last)return;last=null;c.signature=exportSignature(cv,w,h);err.hidden=true;cv.classList.remove("invalid")};
  cv.onpointerup=end;cv.onpointercancel=end;
  $("#sig-clear").onclick=()=>{x.setTransform(ratio,0,0,ratio,0,0);blank();c.signature="";c.len=0};
  $("#c-grades").onchange=e=>{c.grades=e.target.checked};
@@ -62,7 +71,7 @@ async function submitRegistration(){
    S.step="register";render();
    const bad=fields.map(x=>$(FIELD_INPUT[x]||"#cq-"+x.replace(/_other$/,"-other"))).filter(Boolean);if(bad.length)flag(bad);
    const e=$("#rg-err");e.textContent=t("errSave");e.hidden=false;return}
-  const e=$("#cs-err");e.textContent=t(r.error==="invalid"?"errSave":"errServer");e.hidden=false;return}
+  const e=$("#cs-err");e.textContent=t(r.status===0?"errServer":"errSave");e.hidden=false;return}
  S.draft=null;S.consent=fresh().consent;
  showMe(r.data);toast(t("registered"));render();window.scrollTo({top:0});
 }

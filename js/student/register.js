@@ -54,7 +54,7 @@ const FIELD_INPUT={first:"#rg-first",last:"#rg-last",idnum:"#rg-id",backup:"#rg-
 async function saveProfile(f){
  const r=await api("PUT","/me",f);
  if(r.status===401)return signedOut();
- if(!r.ok){const e=$("#rg-err");e.textContent=t(r.error==="invalid"?"errSave":"errServer");e.hidden=false;
+ if(!r.ok){const e=$("#rg-err");e.textContent=t(r.status===0?"errServer":"errSave");e.hidden=false;
   const bad=(r.data.fields||[]).map(x=>$(FIELD_INPUT[x]||"#cq-"+x.replace(/_other$/,"-other"))).filter(Boolean);if(bad.length)flag(bad);return}
  showMe(r.data);toast(t("profileUpdated"));render();window.scrollTo({top:0});
 }

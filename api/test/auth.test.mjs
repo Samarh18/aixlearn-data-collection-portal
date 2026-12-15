@@ -208,3 +208,14 @@ test("consent: the signature is required, the grades box is optional, the recont
   assert.equal(psql(`SELECT version||' '||participate||' '||grades||' '||recontact||' '||(signature IS NOT NULL) FROM consents c JOIN participants p ON p.id = c.participant_id WHERE p.email = '${C}'`), "2026-12-v1 true false true true");
   psql(`DELETE FROM participants WHERE email = '${C}'`);
 });
+
+test("a realistic drawn signature (tens of kilobytes) registers; an enormous one is refused", async () => {
+  const C = "student.bigsig@campus.technion.ac.il";
+  const png = n => "data:image/png;base64," + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), Buffer.alloc(n, 7)]).toString("base64");
+  const cookie = await signIn(C);
+  assert.equal((await call("POST", "/me", { cookie, body: { ...form, consentSignature: png(250_000) } })).status, 400);
+  const done = await call("POST", "/me", { cookie, body: { ...form, consentSignature: png(60_000) } });
+  assert.equal(done.status, 201);
+  assert.equal(psql(`SELECT length(signature) FROM consents c JOIN participants p ON p.id = c.participant_id WHERE p.email = '${C}'`), "60008");
+  psql(`DELETE FROM participants WHERE email = '${C}'`);
+});

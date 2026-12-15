@@ -151,7 +151,8 @@ app.http("me", {
     if (request.method === "GET") return readMe(session);
     if (session.role !== "student") return fail(403, "studentsOnly");
     if (request.method === "DELETE") return withdraw(session);
-    const body = await readJson(request);
+    // Registering carries the drawn signature, so it may be larger than other requests.
+    const body = await readJson(request, request.method === "POST" ? 300_000 : 20_000);
     if (!body) return fail(400, "badRequest");
     return request.method === "POST" ? register(session, body) : update(session, body);
   },
