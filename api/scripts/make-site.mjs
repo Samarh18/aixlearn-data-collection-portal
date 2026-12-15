@@ -22,6 +22,11 @@ writeFileSync(config, text);
 writeFileSync(join(out, "js/mock/participants.js"), "let participants=[];\n");
 
 writeFileSync(join(out, "staticwebapp.config.json"), JSON.stringify({
+  routes: [
+    // The researcher sign-in is the same page, opened at /researcher (the script reads the address).
+    { route: "/researcher/", redirect: "/researcher", statusCode: 301 },
+    { route: "/researcher", rewrite: "/index.html" },
+  ],
   globalHeaders: {
     "Content-Security-Policy": "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",

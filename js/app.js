@@ -35,7 +35,7 @@ function render(){
  note.firstElementChild.innerHTML=note.hidden?"":esc(t("reqNote")).replace("*",STAR);
  document.body.classList.toggle("rwide",view!=="student"&&R.in);
  if(view==="student"){const body=renderStudent();$("#app").innerHTML=side?`<div class="stdash">${side}<div class="stmain">${body}</div></div>`:body;bindStudent()}
- else if(R.in){$("#app").innerHTML=renderResearch();bindResearch();$("#ra-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[];participants.length=0}R={email:"",codeSent:false,in:false};setView("student")}}
+ else if(R.in){$("#app").innerHTML=renderResearch();bindResearch();$("#ra-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[];participants.length=0}R={email:"",codeSent:false,in:false};setView(RESEARCH_PATH?"research":"student")}}
  else{$("#app").innerHTML=rSigninView();bindRSignin()}
  if($("#st-out"))$("#st-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[]}S=fresh();S.step="signin";pendingFile=null;pendingPdf=null;render();window.scrollTo({top:0})};
  document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{S.uploadDraft={};pendingFile=null;pendingPdf=null;S.lastResult=null;S.lastDetails=null;S.reused=false;S.step=b.dataset.nav;render();window.scrollTo({top:0})});

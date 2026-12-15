@@ -113,7 +113,7 @@ createServer((req, res) => {
     return;
   }
   // Only the website's own files: never api/, docs/ or .git.
-  const file = normalize(join(site, path === "/" ? "index.html" : path));
+  const file = normalize(join(site, path === "/" || /^\/researcher\/?$/.test(path) ? "index.html" : path));
   const allowed = file === join(site, "index.html") || ["css", "js", "fonts"].some(d => file.startsWith(join(site, d) + sep));
   if (!allowed || !existsSync(file) || !statSync(file).isFile()) return void res.writeHead(404).end();
   let body = readFileSync(file);

@@ -3,7 +3,7 @@
 function rSigninView(){
  return `<div class="panel stack" style="max-width:520px">
   <h2>Researcher sign-in</h2>
-  <p class="muted">The dashboard is for approved research staff only. We'll email a 6-digit code to your Technion address.</p>
+  <p class="muted">The dashboard is for approved research staff only. We'll email a 6-digit code to your approved address.</p>
   <label class="f">Staff email<input type="email" id="ra-email" dir="ltr" value="${esc(R.email)}" placeholder="name@technion.ac.il" autocomplete="email" ${R.codeSent?"readonly":""}></label>
   ${R.codeSent?`<p>${LIVE?"If this address has access, we sent":"We sent"} a code to ${esc(R.email)}. It expires in 10 minutes.</p>
   ${LIVE?`<p class="muted" style="font-size:13px">The email can take a minute or two. If it doesn't arrive, check your spam folder.</p>`:""}
@@ -17,10 +17,10 @@ function rSigninView(){
 }
 function bindRSignin(){
  const err=m=>{const e=$("#ra-err");e.textContent=m;e.hidden=false};
- $("#ra-student").onclick=()=>setView("student");
- const TEXT={errNotOpen:"The portal isn't open yet.",errServer:"We couldn't reach the server. Check your connection and try again.",errSend:"We couldn't send the email. Try again in a few minutes.",errBusy:"Too many requests from this network. Try again later.",errEmail:"Use your Technion address (ending in technion.ac.il).",errCode:"That code is incorrect or expired. Check the latest email and try again."};
+ $("#ra-student").onclick=()=>{if(RESEARCH_PATH)location.assign("/");else setView("student")};
+ const TEXT={errNotOpen:"The portal isn't open yet.",errServer:"We couldn't reach the server. Check your connection and try again.",errSend:"We couldn't send the email. Try again in a few minutes.",errBusy:"Too many requests from this network. Try again later.",errEmail:"Enter a valid email address.",errCode:"That code is incorrect or expired. Check the latest email and try again."};
  if(!R.codeSent){const send=$("#ra-send");send.onclick=()=>{const v=$("#ra-email").value.trim().toLowerCase();
-  if(!isTechnion(v))return err(TEXT.errEmail);
+  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v))return err(TEXT.errEmail);
   const next=()=>{R.email=v;R.codeSent=true;render()};
   if(!LIVE){if(!ADMINS.includes(v))return err("This address doesn't have researcher access. Ask the study lead to add it.");requestCode(v);return next()}
   if(!canSend(v))return next();

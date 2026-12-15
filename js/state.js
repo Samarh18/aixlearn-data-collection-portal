@@ -1,6 +1,7 @@
 // Mutable app state.
 
-let view="student";
+const RESEARCH_PATH=/^\/researcher\/?$/i.test(location.pathname); // the researcher sign-in lives at /researcher
+let view=RESEARCH_PATH?"research":"student";
 const fresh=()=>({step:"landing",email:"",codeSent:false,me:null,lastResult:null,lastDetails:null,reused:false,uploadDraft:{}});
 let S=fresh();
 let tab="overview";let preview=null;let revealed={};let winners=[];let pendingFile=null;let pendingPdf=null;let sampleSeq=0;

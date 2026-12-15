@@ -15,7 +15,6 @@ function signinView(){
   <div id="si-err" class="result err" role="alert" hidden></div>
   ${LIVE?"":`<div class="proto"><span class="lbl">${t("demoHint")}</span><div class="btns"><button class="btn ghost small" id="si-demo">${t("demoReturning")}</button><button class="btn ghost small" id="si-new">${t("demoNew")}</button></div></div>`}
   ${contactHtml()}
-  <p style="font-size:13px"><button class="linkbtn" id="si-research">${t("researcherLink")}</button></p>
  </div>
  </div>`;
 }
@@ -23,7 +22,6 @@ function bindSignin(){
  const err=m=>{const e=$("#si-err");e.textContent=m;e.hidden=false};
  if(!LIVE){$("#si-demo").onclick=()=>{S.me=participants[0];S.step="home";render()};
   $("#si-new").onclick=()=>{S.email="new.student@campus.technion.ac.il";S.step="register";render()}}
- $("#si-research").onclick=()=>setView("research");
  if(!S.codeSent){const send=$("#si-send");send.onclick=()=>{const v=$("#si-email").value;if(!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();
   const next=()=>{S.codeSent=true;render()};
   if(!LIVE){requestCode(S.email);return next()}
