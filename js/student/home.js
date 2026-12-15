@@ -41,7 +41,7 @@ function showPdf(){const name=$("#up-pdfname");if(!name)return;const counted=!!p
  name.textContent=pendingPdf?pendingPdf.name:t("noFileChosen");$("#up-pdf-state").hidden=!pendingPdf;$("#up-pdf-ok").hidden=!pendingPdf;$("#up-pdf-counted").hidden=!counted;$("#up-pdf-wrap .ticket").hidden=counted}
 // Checks run the moment a file is chosen, not on Submit. A file that fails is not attached.
 function fileStatus(kind,html){const e=$("#up-file-status");e.className=kind==="check"?"note":"result "+kind;e.innerHTML=html;e.hidden=false}
-function rejectFile(key,params){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(key,params))}`)}
+function rejectFile(key,params){pendingFile=null;$("#up-fname").textContent=t("noFileChosen");fileStatus("err",`<b>${esc(t("fileRejected"))}</b>${esc(t(key,params))}${rejectHelpHtml()}`)}
 function attachFile(name,text,turns,blob){pendingFile={name,text,turns,blob};$("#up-fname").textContent=name;
  fileStatus("ok",`<b>${esc(t("fileValid"))}</b>${esc(t("msgsFound",{t:turns}))}`)}
 function acceptFile(name,text,problem){
@@ -96,7 +96,7 @@ function homeView(){
     ${pdfSection(d.purpose==="Assignment")}
     ${fileSection()}
     <div id="up-err" class="result err" hidden></div>
-    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}</div>`:""}
+    ${LR?`<div class="result err"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}${rejectHelpHtml()}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
     <p class="muted reqhint">${esc(t("reqNote")).replace("*",STAR)}</p>
    </div>`}

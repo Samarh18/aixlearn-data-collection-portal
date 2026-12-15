@@ -11,7 +11,7 @@ function landingView(){
  </div>
  <p class="lp-who muted">${t("lpWho",{lab})}</p>
  <h2 class="lp-do">${t("lpDo")}</h2>
- <ul class="lp-steps">${T[lang].lpSteps.map((x,i)=>`<li><span class="ic">${icons[i]}</span><span>${esc(x)}</span></li>`).join("")}</ul>
+ <ul class="lp-steps">${T[lang].lpSteps.map((x,i)=>`<li><span class="ic">${icons[i]}</span><span>${esc(x)}${T[lang].lpStepNote?.[i]?`<small class="lp-note">${esc(T[lang].lpStepNote[i])}</small>`:""}</span></li>`).join("")}</ul>
  <div class="lp-cta"><p class="lp-invite">${t("lpInvite")}</p><button class="btn" data-go="signin">${t("lpCta")}</button></div>
  ${contactHtml()}
  </div>`;

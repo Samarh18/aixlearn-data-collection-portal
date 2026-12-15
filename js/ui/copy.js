@@ -1,5 +1,6 @@
 // Contact box and copy-to-clipboard.
 
+const rejectHelpHtml=()=>`<div class="reject-help">${esc(t("rejectHelp"))} <bdi dir="ltr" style="user-select:all;font-weight:500">${CONTACT}</bdi></div>`;
 const contactHtml=()=>`<div class="note contact"><span>${esc(t("contactQ"))}</span><bdi dir="ltr" id="contact-addr" style="user-select:all;font-weight:500">${CONTACT}</bdi><button class="iconbtn" data-copy aria-label="${esc(t("copy"))}" title="${esc(t("copy"))}">${COPY_ICON}</button></div>`;
 function copyText(text,node,msg){const sel=()=>{const r=document.createRange();r.selectNodeContents(node);const g=getSelection();g.removeAllRanges();g.addRange(r)};
  try{navigator.clipboard.writeText(text).then(()=>toast(msg),sel)}catch(e){sel()}}
