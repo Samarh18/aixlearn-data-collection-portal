@@ -7,10 +7,10 @@ function consentView(){
  return `<div class="stack reg">
   ${stepsBar("consent")}
   <div class="panel stack">
-   <h2>${t("consent")}</h2>
+   <h2 dir="rtl" lang="he">${esc(C.title)}</h2>
    <article class="consent-doc" dir="rtl" lang="he" tabindex="0" aria-label="${esc(C.title)}">
-    <h3>${esc(C.title)}</h3>
-    ${C.meta.map(([k,v])=>`<p><b>${esc(k)}</b> ${esc(v)}</p>`).join("")}
+    <h3>${esc(C.meta[0][1])}</h3>
+    <p><b>${esc(C.meta[1][0])}</b> ${esc(C.meta[1][1])}</p>
     ${C.paras.map(p=>`<p>${esc(p)}</p>`).join("")}
     <p>${esc(C.questions).replace("{email}",contact)}</p>
    </article>

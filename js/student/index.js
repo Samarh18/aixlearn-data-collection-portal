@@ -1,10 +1,18 @@
 // Student side: picks the view for S.step.
 
 // The first-time progress bar: what is done, where the student is, and what is left before uploading.
+// The first steps are done once; uploading can be repeated, so it sits in its own group.
 function stepsBar(current){
- const all=[["signed","stepSigned"],["register","stepRegister"],["consent","stepConsent"],...(surveyAsked().length?[["survey","stepSurvey"]]:[]),["upload","stepUpload"]];
+ const once=[["signed","stepSigned"],["register","stepRegister"],["consent","stepConsent"],...(surveyAsked().length?[["survey","stepSurvey"]]:[])];
+ const all=[...once,["upload","stepUpload"]];
  const at=all.findIndex(x=>x[0]===current);
- return `<ol class="steps" aria-label="${esc(t("stepsLabel"))}">${all.map((x,i)=>`<li class="${i<at?"done":i===at?"on":""}"${i===at?' aria-current="step"':""}>${t(x[1])}</li>`).join("")}</ol>`;
+ const item=(x,i)=>`<li class="${i<at?"done":i===at?"on":""}"${i===at?' aria-current="step"':""}>${t(x[1])}</li>`;
+ const arrow='<li class="arr" aria-hidden="true">\u2192</li>';
+ return `<div class="steps-wrap" role="group" aria-label="${esc(t("stepsLabel"))}">
+  <div class="grp"><ol class="steps">${once.map((x,i)=>item(x,i)).join(arrow)}</ol><small class="grp-note">${t("stepOnce")}</small></div>
+  <span class="arr" aria-hidden="true">\u2192</span>
+  <div class="grp"><ol class="steps">${item(all[all.length-1],all.length-1)}</ol><small class="grp-note">${t("stepRepeat")}</small></div>
+ </div>`;
 }
 function renderStudent(){
  // Everyone completes the questionnaire before uploading.
