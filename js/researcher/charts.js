@@ -13,11 +13,12 @@ const vzTip=(t,v)=>`data-t="${esc(t)}" data-v="${esc(v)}" tabindex="0"`;
 
 const vzLegend=items=>`<div class="vlegend">${items.map(([c,l])=>`<span><i style="background:${c}"></i>${esc(l)}</span>`).join("")}</div>`;
 
-// Horizontal bars, one per row: [label, value, note]. The value is printed at the end of the bar.
+// Horizontal bars, one per row: [label, value, share]. The label sits above its bar; on the same line, at the end,
+// are the share (when given) and the count in brackets, e.g. "50% (4)".
 function vzBars(rows,{unit=""}={}){
  if(!rows.length)return `<p class="muted">Nothing to show.</p>`;
  const max=Math.max(1,...rows.map(r=>r[1]));
- return `<div class="vbars">${rows.map(([l,n,note])=>`<div class="vrow" ${vzTip(l,vzNum(n)+unit+(note?" · "+note:""))}><span class="lbl" title="${esc(l)}">${esc(l)}</span><div class="track"><div class="vfill" style="width:${n/max*100}%"></div></div><span class="n">${vzNum(n)}${note?` <span class="pct">${esc(note)}</span>`:""}</span></div>`).join("")}</div>`;
+ return `<div class="vbars">${rows.map(([l,n,share])=>`<div class="vrow one" ${vzTip(l,vzNum(n)+unit+(share?" · "+share:""))}><div class="vtop"><span class="lbl" title="${esc(l)}">${esc(l)}</span><span class="n">${share?`<b>${esc(share)}</b> <span class="cnt">(${vzNum(n)})</span>`:vzNum(n)}</span></div><div class="track"><div class="vfill" style="width:${n/max*100}%"></div></div></div>`).join("")}</div>`;
 }
 
 // Two bars per row for two series that share one scale. series: [[name,color],[name,color]]; rows: [label,a,b].

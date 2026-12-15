@@ -155,7 +155,7 @@ test("researchers see ids, not identities, and reveals are logged", async () => 
   assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','partner identity shown','recontact emails downloaded')"), "2");
 });
 
-test("researchers download CSVs and files for chosen conversations, and each download is logged", async () => {
+test("researchers download CSVs and files for chosen conversations, and downloads are not logged", async () => {
   const r = await signIn(R, "researcher");
   const ids = (await call("GET", "/research/data", { cookie: r })).body.submissions.map(s => s.sid);
   const ask = (kind, list, header) => call("POST", "/research/export", { cookie: r, body: { kind, ids: list, header } });
@@ -189,8 +189,7 @@ test("researchers download CSVs and files for chosen conversations, and each dow
     assert.equal(text.includes("@"), false, "no email addresses");
     assert.equal(/Student [AB]/.test(text), false, "no names");
   }
-  assert.equal(psql("SELECT count(*) FROM audit_log") - before, 5, "one log entry per request");
-  assert.match(psql("SELECT action FROM audit_log ORDER BY id DESC LIMIT 1"), /participants CSV downloaded/);
+  assert.equal(psql("SELECT count(*) FROM audit_log") - before, 0, "downloads are not logged");
 });
 
 test("the self-check finds nothing wrong, and notices damage", async () => {

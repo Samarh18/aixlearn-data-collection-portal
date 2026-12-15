@@ -1,5 +1,5 @@
-// Downloads for the group chosen in the Analysis tab's filters. The server builds the files
-// (and writes every request to the audit log); this page only asks for a few at a time and joins them.
+// Downloads for the group chosen in the Analysis tab's filters. The server builds the files;
+// this page only asks for a few at a time and joins them.
 
 const DL_CHUNK={conversations:300,turns:40,files:40,participants:300};
 
@@ -16,7 +16,7 @@ function downloadsPanel(){
  const btn=(id,label)=>`<button class="btn ghost small" id="${id}">${DL_ICON}<span>${label}</span></button>`;
  return `<div class="panel stack"><div><h3>Download this group</h3><p class="muted vsub" id="dl-n">${dlSummary()}</p></div>
   <div style="display:flex;flex-wrap:wrap;gap:8px">${btn("dl-conversations","Conversations (CSV)")}${btn("dl-turns","Turns for coding (CSV)")}${btn("dl-participants","Participants (CSV)")}${btn("dl-files","Conversation files (ZIP)")}</div>
-  <p class="muted vsub">Students appear only as their code. Every download is written to the audit log. Assignment PDFs are not offered here.</p></div>`;
+  <p class="muted vsub">Students appear only as their code. Assignment PDFs are not offered here.</p></div>`;
 }
 async function dlFetch(kind,ids,label,button){
  const chunk=DL_CHUNK[kind],out=[],span=button.querySelector("span"),was=span.textContent;

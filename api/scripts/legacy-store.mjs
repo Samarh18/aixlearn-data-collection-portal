@@ -10,9 +10,9 @@ import pg from "pg";
 const { checkText, decodeText } = createRequire(import.meta.url)("../dist/lib/transcript.js");
 
 export const WAVE = {
-  feb: { round: "FEB26", source: "qualtrics-feb", consent: "qualtrics-feb-2026", folder: "feb_2026", name: { en: "February 2026 (Qualtrics)", he: "פברואר 2026 (Qualtrics)", ar: "فبراير 2026 (Qualtrics)" } },
-  july: { round: "JUL26", source: "qualtrics-july", consent: "qualtrics-july-2026", folder: "july_2026", name: { en: "July 2026 (Qualtrics)", he: "יולי 2026 (Qualtrics)", ar: "يوليو 2026 (Qualtrics)" } },
-  moodle: { round: "MOODLE26", source: "moodle", consent: "moodle-2026", name: { en: "Moodle courses", he: "קורסי Moodle", ar: "مقررات Moodle" } },
+  feb: { round: "FEB26", source: "qualtrics-feb", consent: "qualtrics-feb-2026", folder: "feb_2026", name: { en: "Qualtrics February 2026", he: "Qualtrics פברואר 2026", ar: "Qualtrics فبراير 2026" } },
+  july: { round: "JUL26", source: "qualtrics-july", consent: "qualtrics-july-2026", folder: "july_2026", name: { en: "Qualtrics July 2026", he: "Qualtrics יולי 2026", ar: "Qualtrics يوليو 2026" } },
+  moodle: { round: "MOODLE26", source: "moodle", consent: "moodle-2026", name: { en: "Moodle pre-portal", he: "Moodle (לפני הפורטל)", ar: "Moodle (قبل البوابة)" } },
 };
 export const ANY_TURNS = { minStudent: 0, minModel: 0 };      // the portal's minimum number of turns does not apply to earlier waves
 export const fingerprint = text => createHash("sha256").update(text.replace(/\s+/g, " ").trim()).digest();
@@ -56,7 +56,8 @@ export async function store(rows, { databaseUrl, storageConnection }) {
     for (const w of Object.values(WAVE)) {
       // Moodle files have no dates: left empty (to be filled in later).
       const dates = rows.filter(r => r.source === w.source && r.date).map(r => r.date).sort();
-      await client.query("INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ($1,$2,$3,$4,false) ON CONFLICT (id) DO NOTHING",
+      await client.query("INSERT INTO rounds (id, name, opens, closes, is_open) VALUES ($1,$2,$3,$4,false)
+        ON CONFLICT (id) DO UPDATE SET opens = coalesce(rounds.opens, EXCLUDED.opens), closes = coalesce(rounds.closes, EXCLUDED.closes)",
         [w.round, JSON.stringify(w.name), dates[0]?.slice(0, 10) ?? null, dates.at(-1)?.slice(0, 10) ?? null]);
     }
     const courseNums = new Set((await client.query("SELECT num FROM courses")).rows.map(r => r.num));

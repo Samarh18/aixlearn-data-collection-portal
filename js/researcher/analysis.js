@@ -10,15 +10,29 @@ const anPool=()=>submissions.filter(s=>s.ok&&typeof s.studentTurns==="number");
 const anPick=()=>anPool().filter(s=>(!an.round||s.round===an.round)&&(!an.course||courseKey(s)===an.course)&&(!an.tool||toolKey(s)===an.tool)
  &&(!an.purpose||s.purpose===an.purpose)&&(!an.moed||s.moed===an.moed)&&(!an.from||s.date>=an.from)&&(!an.to||s.date<=an.to));
 
+// The filter lists come from the questions and the rounds themselves, so every choice is there from the start
+// (plus anything students typed under "Other" that is in the data). The course is searched, not picked from a list.
+const anChoices=(id,key,label)=>{
+ const q=questions.find(x=>x.id===id),base=q?q.opts.filter(o=>o.v!=="Other").map(o=>[o.v,o.en]):[];
+ const seen=new Set(base.map(o=>o[0])),extra=[...new Set(anPool().map(key).filter(Boolean))].filter(v=>!seen.has(v)).sort().map(v=>[v,label?label(v):v]);
+ return base.concat(extra);
+};
+// Courses to offer for a search: the Technion list, then typed-in courses found in the data.
+const anCourseHits=q=>{
+ const words=q.toLowerCase().split(/\s+/).filter(Boolean);
+ const listed=courses.map(c=>[c.num,`${c.num} ${c.name}`,`${c.num} ${courseSix(c.num)} ${c.name} ${c.he}`]);
+ const known=new Set(courses.map(c=>c.num));
+ const typed=[...new Set(anPool().map(courseKey))].filter(k=>!known.has(k)).map(k=>[k,courseLabel(k),courseLabel(k)]);
+ return listed.concat(typed).filter(r=>words.every(w=>r[2].toLowerCase().includes(w)));
+};
 function anFilters(){
- const pool=anPool(),uniq=f=>[...new Set(pool.map(f).filter(Boolean))].sort();
- const sel=(k,label,opts)=>`<label class="f"><span class="lt">${label}</span><span class="ctl"><select data-an="${k}"><option value="">All</option>${opts.map(([v,l])=>`<option value="${esc(v)}"${an[k]===v?" selected":""}>${esc(l)}</option>`).join("")}</select></span></label>`;
+ const sel=(k,label,opts,all="All")=>`<label class="f"><span class="lt">${label}</span><span class="ctl"><select data-an="${k}"><option value="">${all}</option>${opts.map(([v,l])=>`<option value="${esc(v)}"${an[k]===v?" selected":""}>${esc(l)}</option>`).join("")}</select></span></label>`;
  return `<div class="vfilters">
-  ${sel("round","Round",rounds.filter(r=>pool.some(s=>s.round===r.id)).map(r=>[r.id,anRoundName(r)]))}
-  ${sel("course","Course",uniq(courseKey).map(c=>[c,courseLabel(c)]))}
-  ${sel("tool","AI tool",uniq(toolKey).map(t=>[t,toolLabel(t)]))}
-  ${sel("purpose","Purpose",uniq(s=>s.purpose).map(p=>[p,p]))}
-  ${sel("moed","Exam sitting",uniq(s=>s.moed).map(m=>[m,m]))}
+  ${sel("round","Round",rounds.map(r=>[r.id,anRoundName(r)]))}
+  <label class="f" style="flex:1 1 240px;max-width:320px"><span class="lt">Course</span><span class="ctl"><span class="combo" style="display:block"><input type="text" id="an-course" role="combobox" aria-expanded="false" aria-controls="an-course-list" aria-autocomplete="list" autocomplete="off" spellcheck="false" placeholder="All. Search by number or name" value="${esc(an.course?courseLabel(an.course):"")}"><ul id="an-course-list" role="listbox" hidden></ul></span></span></label>
+  ${sel("tool","AI tool",anChoices("q_tool",toolKey,toolLabel))}
+  ${sel("purpose","Purpose",anChoices("q_purpose",s=>s.purpose))}
+  ${sel("moed","Exam sitting",anChoices("q_moed",s=>s.moed))}
   <label class="f"><span class="lt">From</span><span class="ctl"><input type="date" data-an="from" value="${esc(an.from)}"></span></label>
   <label class="f"><span class="lt">To</span><span class="ctl"><input type="date" data-an="to" value="${esc(an.to)}"></span></label>
   <button class="linkbtn" id="an-clear">Clear filters</button></div>`;
@@ -81,14 +95,17 @@ function anSurvey(all){
  }).join("");
  return panels?anSection("survey","General questionnaire",`<div class="vgrid">${panels}</div>`):"";
 }
-// Everyone who signed up (the round filter applies), whether or not they have uploaded anything.
-function anParticipants(){
- const people=participants.filter(p=>!an.round||p.joined===an.round);
- if(!people.length)return `<h3>Participants</h3><div class="panel"><p class="muted">${participants.length?"No participants joined in this round.":"No participants yet. They appear here once students sign up."}</p></div>`;
- return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} signed up${an.round?" in this round":""}, whether or not they have uploaded anything. Only the round filter applies here.</p>${anProfile(people)}${anSurvey(people)}`;
+// The participants behind the chosen group. With no conversation filter on, that is everyone who signed up
+// (the round filter limits it to that round), whether or not they have uploaded. With a course, tool, purpose,
+// sitting or date filter on, it is the participants who have a conversation in the group.
+const anFiltered=()=>an.course||an.tool||an.purpose||an.moed||an.from||an.to;
+function anParticipants(list){
+ const people=anFiltered()?[...new Set(list.map(s=>s.pid))].map(pid=>participants.find(p=>p.pid===pid)).filter(Boolean):participants.filter(p=>!an.round||p.joined===an.round);
+ if(!people.length)return `<h3>Participants</h3><div class="panel"><p class="muted">${anFiltered()?"No participants have a conversation in this group.":participants.length?"No participants joined in this round.":"No participants yet. They appear here once students sign up."}</p></div>`;
+ return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} ${anFiltered()?`with a conversation in this group`:`signed up${an.round?" in this round":""}, whether or not they have uploaded anything`}.</p>${anProfile(people)}${anSurvey(people)}`;
 }
 function anBody(){
- const list=anPick(),ps=anParticipants();
+ const list=anPick(),ps=anParticipants(list);
  if(!list.length)return `<div class="stack">${ps}${anSection("conv","Conversations",`<div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div>`)}</div>`;
  const byPerson=new Map();list.forEach(s=>{const p=byPerson.get(s.pid)||{turns:0,words:0,sw:0,mw:0};p.turns+=s.turns;p.words+=s.studentWords+s.modelWords;p.sw+=s.studentWords;p.mw+=s.modelWords;byPerson.set(s.pid,p)});
  const people=[...byPerson.values()],totalWords=vzSum(list.map(s=>s.studentWords+s.modelWords));
@@ -134,12 +151,36 @@ function anBody(){
 }
 
 function analysisView(){
- return `<div class="stack viz"><p class="muted">Choose a group with the filters. The conversation charts describe only that group; the participant charts cover everyone who signed up (only the round filter applies).</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
+ return `<div class="stack viz"><p class="muted">Choose a group with the filters. They narrow the conversation charts and the participants behind them. With no filter, the participant charts cover everyone who signed up, including students who haven't uploaded yet.</p>${anFilters()}${downloadsPanel()}<div id="an-out" class="stack">${anBody()}</div></div>`;
 }
 const bindAnalysisSections=()=>document.querySelectorAll("details[data-sec]").forEach(d=>d.ontoggle=()=>{anOpen[d.dataset.sec]=d.open});
+function bindAnCourse(){
+ const inp=$("#an-course"),list=$("#an-course-list");let active=-1;
+ const items=()=>[...list.querySelectorAll("[data-v]")];
+ const close=()=>{list.hidden=true;inp.setAttribute("aria-expanded","false");inp.removeAttribute("aria-activedescendant");active=-1};
+ const apply=()=>{$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary();bindAnalysisSections()};
+ const mark=i=>{const all=items();if(!all.length)return;active=(i+all.length)%all.length;all.forEach((li,k)=>li.setAttribute("aria-selected",k===active));inp.setAttribute("aria-activedescendant",all[active].id);all[active].scrollIntoView({block:"nearest"})};
+ const open=()=>{
+  const hits=anCourseHits(an.course?"":inp.value);
+  list.innerHTML=hits.slice(0,50).map((r,i)=>`<li role="option" id="anc-${i}" data-v="${esc(r[0])}" aria-selected="false">${esc(r[1])}</li>`).join("")
+   +(hits.length>50?`<li class="none" role="presentation">${hits.length-50} more. Keep typing to narrow the list.</li>`:"")
+   +(hits.length?"":`<li class="none" role="presentation">No course matches.</li>`);
+  list.hidden=false;inp.setAttribute("aria-expanded","true");active=-1};
+ const pick=v=>{an.course=v;inp.value=courseLabel(v);close();apply()};
+ inp.onfocus=inp.onclick=()=>{open();inp.select()};
+ inp.oninput=()=>{if(an.course){an.course="";apply()}open()};
+ inp.onblur=()=>{close();if(!inp.value.trim()&&an.course){an.course="";apply()}};
+ inp.onkeydown=e=>{
+  if(e.key==="ArrowDown"||e.key==="ArrowUp"){e.preventDefault();if(list.hidden)open();mark(active<0?(e.key==="ArrowDown"?0:-1):active+(e.key==="ArrowDown"?1:-1))}
+  else if(e.key==="Enter"&&!list.hidden&&active>=0){e.preventDefault();pick(items()[active].dataset.v)}
+  else if(e.key==="Escape")close()};
+ list.onmousedown=e=>e.preventDefault();
+ list.onclick=e=>{e.preventDefault();const li=e.target.closest("[data-v]");if(li)pick(li.dataset.v)};
+}
 function bindAnalysis(){
  document.querySelectorAll("[data-an]").forEach(el=>el.onchange=()=>{an[el.dataset.an]=el.value;$("#an-out").innerHTML=anBody();$("#dl-n").textContent=dlSummary();bindAnalysisSections()});
  $("#an-clear").onclick=()=>{an={round:"",course:"",tool:"",purpose:"",moed:"",from:"",to:""};render()};
  bindAnalysisSections();
+ bindAnCourse();
  bindDownloads();
 }

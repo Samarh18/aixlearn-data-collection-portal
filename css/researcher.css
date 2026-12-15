@@ -64,12 +64,16 @@ label.inc:has(input:not(:checked)) span{color:var(--muted)}
 .vgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px}
 .vsub{font-size:13px;margin-top:4px}
 .vbars{display:flex;flex-direction:column;gap:8px}
-.vrow{display:grid;grid-template-columns:minmax(90px,170px) 1fr 84px;gap:12px;align-items:center;font-size:13px;border-radius:6px}
+.vrow{display:grid;grid-template-columns:minmax(90px,170px) 1fr 40px;gap:12px;align-items:center;font-size:13px;border-radius:6px}
 .vrow .lbl{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .vrow .track{background:var(--sunk);border-radius:4px;height:10px}
 .vrow .vfill{background:var(--v-bar);height:100%;border-radius:0 4px 4px 0;min-width:2px}
 .vrow .n{text-align:end;font-variant-numeric:tabular-nums;color:var(--fg)}
-.vrow .pct{color:var(--muted);font-size:12px}
+.vrow.one{grid-template-columns:1fr;gap:4px}
+.vrow .vtop{display:flex;justify-content:space-between;gap:12px;align-items:baseline}
+.vrow .vtop .n{white-space:nowrap}
+.vrow .vtop .n b{font-weight:600}
+.vrow .cnt{color:var(--muted)}
 .vrow.two .pair{display:flex;flex-direction:column;gap:2px}
 .vrow.two .n{line-height:1.25;font-size:12px}
 .vrow:hover .vfill,.vrow:focus-visible .vfill{filter:brightness(1.15)}

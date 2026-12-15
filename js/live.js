@@ -1,6 +1,5 @@
 // Used only when LIVE is true: loads shared lists and the signed-in student from the server.
 
-const LOCAL_SITE=["localhost","127.0.0.1"].includes(location.hostname);
 
 // The server's record in the shape the pages use.
 const toMe=d=>({...d.profile,email:d.email,pid:d.pid,tickets:d.tickets,survey:d.survey||{answers:{},done:true},consentGrades:true,withdrawn:false});
@@ -35,7 +34,6 @@ async function loadResearch(){
 }
 
 async function startLive(){
- document.querySelector(".protobar span").innerHTML=LOCAL_SITE?"<b>Local test</b>Saved on this computer only. Sign-in codes appear in the terminal.":"<b>Test version</b>Use made-up details and files only.";
  // No made-up people or conversations: the pages stay and fill up with real records.
  participants.length=0;submissions=[];
  render();
