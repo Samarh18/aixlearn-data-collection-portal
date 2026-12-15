@@ -12,6 +12,6 @@ function bindResearch(){
  document.querySelectorAll("[data-csv]").forEach(b=>b.onclick=async()=>{const kind=b.dataset.csv;
   if(LIVE&&kind==="recontact"){const r=await api("POST","/research/recontact",{});if(!r.ok)return toast("Couldn't load the emails.");participants.forEach(p=>p.email=r.data.emails[p.pid])}
   downloadCsv(`aixlearn_${kind}_${today}.csv`,csv(kind))});
- const bindTab={submissions:bindSubmissions,analysis:bindAnalysis,history:bindHistory,courses:bindCourses,questions:bindQuestions,checks:bindChecks,lottery:bindLottery}[tab];
+ const bindTab={participants:bindParticipants,submissions:bindSubmissions,analysis:bindAnalysis,history:bindHistory,courses:bindCourses,questions:bindQuestions,checks:bindChecks,lottery:bindLottery}[tab];
  if(bindTab)bindTab();
 }
