@@ -338,21 +338,20 @@ test("researchers manage the questions, and the per-conversation questions are r
   // The real per-conversation questions: all required, answers must be one of the options.
   psql("DELETE FROM questions WHERE NOT core");
   execFileSync(process.execPath, ["scripts/add-conversation-questions.mjs"], { env: process.env });
-  assert.equal(psql("SELECT count(*) FROM questions WHERE NOT core AND required AND scope = 'Each upload'"), "7");
-  const answers = { q_goal_help: "4", q_can_explain: "3", q_own_effort: "5", q_could_do_alone: "2", q_who_directed: "3", q_trust_unchecked: "1", q_next_approach: "Together with AI" };
+  assert.equal(psql("SELECT count(*) FROM questions WHERE NOT core AND required AND scope = 'Each upload'"), "2");
+  const answers = { q_goal_reached: "4", q_learning_contribution: "3" };
   const missing = await upload(b, { ...exam, custom: {} }, chat("alpha"));
   assert.equal(missing.status, 400, "answers are required");
   assert.deepEqual(missing.body.fields.sort(), Object.keys(answers).sort());
-  assert.deepEqual((await upload(b, { ...exam, custom: { ...answers, q_goal_help: "9" } }, chat("alpha"))).body.fields, ["q_goal_help"], "not one of the options");
-  assert.deepEqual((await upload(b, { ...exam, custom: { ...answers, q_next_approach: "Other" } }, chat("alpha"))).body.fields, ["q_next_approach_other"], "Other needs its text");
+  assert.deepEqual((await upload(b, { ...exam, custom: { ...answers, q_goal_reached: "9" } }, chat("alpha"))).body.fields, ["q_goal_reached"], "not one of the options");
   const saved = await upload(b, { ...exam, custom: answers }, chat("alpha"));
   assert.equal(saved.status, 201);
-  assert.equal(JSON.parse(psql(`SELECT custom FROM submissions WHERE id = ${Number(saved.body.sid.slice(1))}`)).q_own_effort, "5");
+  assert.equal(JSON.parse(psql(`SELECT custom FROM submissions WHERE id = ${Number(saved.body.sid.slice(1))}`)).q_learning_contribution, "3");
 
   // They come out in the conversations CSV, in the order they were added.
   const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "conversations", ids: [saved.body.sid] } })).body.csv.split("\r\n");
-  assert.match(csv[0], /,warnings,q_goal_help,q_can_explain,q_own_effort,q_could_do_alone,q_who_directed,q_trust_unchecked,q_next_approach,q_next_approach_other$/);
-  assert.match(csv[1], /,4,3,5,2,3,1,Together with AI,$/);
+  assert.match(csv[0], /,warnings,q_goal_reached,q_learning_contribution$/);
+  assert.match(csv[1], /,4,3$/);
   psql("DELETE FROM questions WHERE NOT core");
 });
 
