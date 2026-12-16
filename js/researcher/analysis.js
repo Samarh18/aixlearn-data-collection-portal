@@ -137,6 +137,7 @@ function anBody(){
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
   </div></div>`)}
   ${anQuestions(list)}
+  ${anSection("an-scales","Scale questions by group",paIntro("The scale questions (such as goal reached and contribution to learning), answered with a number from 1 to 5. Each chart shows the average answer for one group, so a higher bar means students in that group said it more. A group needs at least 3 students.")+paScalesBy(list,new Map(participants.map(p=>[p.pid,p]))))}
  </div>`;
 }
 

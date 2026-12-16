@@ -30,6 +30,8 @@ const paByCount=g=>g.sort((a,b)=>(b.subs||b.rows).length-(a.subs||a.rows).length
 // One person's numbers.
 const paPersonStats=subs=>({n:subs.length,turns:vzAvg(subs.map(s=>s.turns)),share:paMean(subs.map(paShare).filter(v=>v!==null))});
 
+// What a section shows, in plain words, above its charts.
+const paIntro=t=>`<p class="muted vsub">${t}</p>`;
 const paEmpty=t=>`<div class="panel"><p class="muted">${t}</p></div>`;
 const paTable=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map((h,i)=>`<th${i?' class="num"':""}>${esc(h)}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,i)=>`<td${i?' class="num"':""}>${i?c:esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 
@@ -53,7 +55,7 @@ function paScalesBy(list,P){
 // 2. Do longer conversations, or ones where the student writes more, go with higher answers?
 function paLength(list){
  const sc=paScales();
- if(!sc.length)return "";
+ if(!sc.length)return paEmpty("There are no scale questions yet, so there is nothing to compare. They appear once students answer questions such as goal reached.");
  const band=(v,cuts,labels)=>v===null?null:labels[cuts.findIndex(c=>v<=c)<0?cuts.length:cuts.findIndex(c=>v<=c)];
  const turnLabels=["1–10 turns","11–20 turns","21–40 turns","41+ turns"],shareLabels=["Student wrote under 25%","25–50%","50–75%","Over 75%"];
  const by=(key,labels)=>sc.map(x=>{
@@ -70,14 +72,14 @@ function paWho(list,P){
  const people=paPeople(list);
  const dims=[["faculty",pid=>(P.get(pid)||{}).faculty||null],["year of study",pid=>(P.get(pid)||{}).year||null],["grade average",pid=>paGpaBand((P.get(pid)||{}).gpa)]];
  const gpaOrder=["Under 70","70–79","80–89","90–100"];
- const metrics=[["Student share of words","How much of each conversation the student wrote, averaged over students.",st=>st.share,v=>v,100,"%"],
+ const metrics=[["Student share of words","Percent of the words in each conversation that the student wrote, averaged over students.",st=>st.share,v=>v,100,"%"],
   ["Turns per conversation","Average length of a conversation, averaged over students.",st=>st.turns,v=>v,0,""],
   ["Conversations per student","How many conversations each student uploaded, averaged over students.",st=>st.n,v=>v,0,""]];
  return metrics.map(([title,sub,get,,fixed,unit])=>{
   const panels=dims.map(([name,key])=>{
    let gs=paPersonGroups(people,key).map(g=>({...g,v:paMean(g.rows.map(r=>get(paPersonStats(r))).filter(v=>v!==null))})).filter(g=>g.v!==null);
    gs=name==="grade average"?gs.sort((a,b)=>gpaOrder.indexOf(a.k)-gpaOrder.indexOf(b.k)):paByCount(gs).slice(0,PA_TOP);
-   return gs.length?anPanel(`By ${name}`,sub,vzBars(gs.map(g=>[g.k,Math.round(g.v*10)/10,`${g.rows.length} students`]),{avg:true,max:fixed||0})):"";
+   return gs.length?anPanel(`By ${name}`,sub,vzBars(gs.map(g=>[g.k,Math.round(g.v*10)/10,`${g.rows.length} students`]),{avg:true,max:fixed||0,unit})):"";
   }).join("");
   return panels?`<h4>${title}</h4><div class="vgrid">${panels}</div>`:"";
  }).join("")||paEmpty(`Not enough students yet: a group needs at least ${PA_MIN}.`);
@@ -99,6 +101,7 @@ function paSitting(list){
 
 // 5. Which tools each faculty uses (share of that faculty's conversations).
 function paToolsByFaculty(list,P){
+ list=list.filter(s=>s.tool!=="Unknown");
  const faculties=paByCount(paGroups(list,s=>(P.get(s.pid)||{}).faculty||null)).slice(0,PA_TOP);
  if(!faculties.length)return paEmpty(`Not enough students yet: a faculty needs at least ${PA_MIN}.`);
  const tools=[...new Set(faculties.flatMap(g=>g.subs.map(toolKey)))];
@@ -156,14 +159,13 @@ function patBody(){
  if(!list.length)return paEmpty(anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload.");
  const P=new Map(participants.map(p=>[p.pid,p]));
  return `<div class="stack">
-  <p class="muted vsub">${vzNum(list.length)} conversations · ${vzNum(new Set(list.map(s=>s.pid)).size)} students. Groups with fewer than ${PA_MIN} students are not shown. The earlier waves have no scale answers, so they count only where the numbers come from the files themselves.</p>
-  ${anSection("pa-scales","Goal reached, learning, and other scale questions",paScalesBy(list,P))}
-  ${anSection("pa-length","Conversation length and perceived learning",paLength(list))}
-  ${anSection("pa-who","Who uses AI how",paWho(list,P))}
-  ${anSection("pa-sitting","Exam sitting: Moed A and Moed B",paSitting(list))}
-  ${anSection("pa-tools","Which tools each faculty uses",paToolsByFaculty(list,P))}
-  ${anSection("pa-survey","Questionnaire answers and what students do",paQuestionnaire(list,P))}
-  ${anSection("pa-repeat","Repeat participation",paRepeat(list))}
+  <p class="muted vsub">${vzNum(list.length)} conversations · ${vzNum(new Set(list.map(s=>s.pid)).size)} students. Groups with fewer than ${PA_MIN} students are not shown. The answers to the scale questions (goal reached, contribution to learning) are in the Analysis tab.</p>
+  ${anSection("pa-length","Conversation length and perceived learning",paIntro("Do longer conversations, or ones where the student wrote more, go with higher answers to the scale questions? Each bar is the average answer (1 to 5) of the conversations in that band. “Student wrote under 25%” means the student’s own words were less than a quarter of all the words in the conversation. This needs students to have answered the scale questions.")+paLength(list))}
+  ${anSection("pa-who","Who uses AI how",paIntro("How students differ in the way they use AI, by faculty, year of study and grade average. “Student share of words” is a percentage: how much of each conversation the student wrote themselves, averaged over the students in the group. Turns are messages.")+paWho(list,P))}
+  ${anSection("pa-sitting","Exam sitting: Moed A and Moed B",paIntro("Exam-prep conversations compared between the two sittings. Only some earlier-wave conversations recorded the sitting, and each sitting needs at least 3 students.")+paSitting(list))}
+  ${anSection("pa-tools","Which tools each faculty uses",paIntro("For each faculty, the share of its conversations that used each AI tool; a row adds up to 100%. Conversations whose tool was not recorded (the February wave and the Moodle files) are left out.")+paToolsByFaculty(list,P))}
+  ${anSection("pa-survey","Questionnaire answers and what students do",paIntro("What students said in the general questionnaire, set against what they did in the portal. Students are grouped by their answer (how often they use AI, or how many knowledge questions they got right), and each group shows how many conversations the students uploaded, how long they were, and the percentage of the words the student wrote.")+paQuestionnaire(list,P))}
+  ${anSection("pa-repeat","Repeat participation",paIntro("How many conversations each student uploads, and whether a student’s later conversations are longer or shorter than their first.")+paRepeat(list))}
  </div>`;
 }
 function patView(){

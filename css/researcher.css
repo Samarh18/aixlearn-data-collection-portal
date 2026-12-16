@@ -11,7 +11,7 @@ body.rwide .wrap{max-width:1280px}
 .tabs button[aria-selected="true"]{color:var(--fg);background:var(--accent-soft);font-weight:600}
 @media (max-width:900px){.tabs button{border:1px solid var(--line);padding:7px 12px}.tabs button[aria-selected="true"]{border-color:var(--accent)}}
 .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px}
-.stats:has(.split){grid-template-columns:2fr 2fr 1fr}
+.stats:has(.split){grid-template-columns:1fr 1fr}
 .stat{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
 .stat .v{font-size:28px;font-weight:600;font-variant-numeric:tabular-nums;letter-spacing:-.02em}
 .stat.split{display:grid;grid-template-columns:1fr 1fr;gap:0;padding:0;overflow:hidden}

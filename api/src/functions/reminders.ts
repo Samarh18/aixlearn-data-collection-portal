@@ -1,6 +1,7 @@
 import { app, InvocationContext } from "@azure/functions";
 import { db } from "../db";
 import { Language, sendReminder } from "../lib/mail";
+import { shortCodeMap } from "../lib/records";
 import { audit, researcherRoute } from "../lib/researcher";
 
 // Once a week, an email to every student who asked for reminders and has not uploaded a conversation in the last
@@ -44,8 +45,17 @@ app.timer("weekly-reminders", {
 // Researchers see how many students asked for reminders and how many would get one now, and can send them now.
 researcherRoute("research-reminders", "research/reminders", ["GET", "POST"], async (request, session) => {
   if (request.method === "GET") {
-    const r = await db().query(`SELECT (SELECT count(*) FROM participants WHERE remind_uploads)::int AS "optedIn", (SELECT count(*) ${due})::int AS due`);
-    return { jsonBody: r.rows[0] };
+    // Everyone who asked, with what the reminder is based on: how many conversations, and when the last one was.
+    const dueIds = new Set((await db().query(`SELECT p.id ${due}`)).rows.map(r => String(r.id)));
+    const { rows } = await db().query(
+      `SELECT p.id, p.code, p.reminded_at AS "remindedAt",
+              count(s.id)::int AS conversations, to_char(max(s.created_at), 'YYYY-MM-DD') AS "lastUpload"
+       FROM participants p LEFT JOIN submissions s ON s.participant_id = p.id AND s.source = 'portal'
+       WHERE p.remind_uploads GROUP BY p.id ORDER BY max(s.created_at) NULLS FIRST, p.id`);
+    const short = await shortCodeMap();
+    const students = rows.map(r => ({ pid: `P${r.id}`, short: short.get(r.code) ?? r.code, conversations: r.conversations, lastUpload: r.lastUpload,
+      remindedAt: r.remindedAt, due: dueIds.has(String(r.id)) }));
+    return { jsonBody: { optedIn: students.length, due: dueIds.size, students } };
   }
   const r = await sendReminders({ log: console.log, error: console.error } as Logger);
   await audit(session.email, "reminders sent", `${r.sent} sent, ${r.failed} failed`);

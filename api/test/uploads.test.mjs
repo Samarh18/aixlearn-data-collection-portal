@@ -349,7 +349,8 @@ test("rounds are kept by the server, one open at a time; draws are run and recor
 test("weekly reminders: only students who asked, who have not uploaded for a week, while a round is open, once a week", async () => {
   const r = await signIn(R, "researcher");
   const mails = () => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(m => m.reminder);
-  const counts = async () => (await call("GET", "/research/reminders", { cookie: r })).body;
+  const list = async () => (await call("GET", "/research/reminders", { cookie: r })).body;
+  const counts = async () => { const { optedIn, due } = await list(); return { optedIn, due }; };
   const send = () => call("POST", "/research/reminders", { cookie: r, body: {} });
   const pid = async cookie => Number((await call("GET", "/me", { cookie })).body.pid.slice(1));
 
@@ -367,6 +368,10 @@ test("weekly reminders: only students who asked, who have not uploaded for a wee
   psql(`UPDATE submissions SET created_at = now() - interval '10 days' WHERE participant_id = ${await pid(a)}`);
   psql(`UPDATE participants SET remind_uploads = false WHERE id = ${await pid(b)}`);
   assert.deepEqual(await counts(), { optedIn: 1, due: 1 });
+  // The list shows why: how many conversations, when the last one was, and whether a reminder is due.
+  const [row] = (await list()).students;
+  assert.match(row.short, /^P_[0-9a-f]{8}$/);
+  assert.deepEqual([row.conversations >= 1, /^\d{4}-\d{2}-\d{2}$/.test(row.lastUpload), row.remindedAt, row.due], [true, true, null, true]);
   psql("UPDATE rounds SET is_open = false");
   assert.equal((await counts()).due, 0, "no open round, no reminders");
   psql("UPDATE rounds SET is_open = true");
