@@ -1,7 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { randomUUID } from "node:crypto";
 import { db, transaction } from "../db";
-import { loadLimits } from "../lib/checks";
+import { loadLabels, loadLimits } from "../lib/checks";
 import { readDetails } from "../lib/details";
 import { checkConversation, MAX_PDF_BYTES, MAX_TEXT_BYTES } from "../lib/files";
 import { fail } from "../lib/http";
@@ -67,7 +67,7 @@ app.http("files-check", {
         ? { jsonBody: { id: (pdf.textSha256 ?? pdf.sha256).toString("hex") } }
         : fail(422, pdf.key);
     }
-    const conversation = await checkConversation(file.name, file.bytes, await loadLimits());
+    const conversation = await checkConversation(file.name, file.bytes, await loadLimits(), await loadLabels());
     return conversation.ok
       ? { jsonBody: { turns: conversation.result.turns.length } }
       : fail(422, conversation.key, { params: conversation.params });
@@ -99,7 +99,7 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
 
   const file = await readFile(form, "file");
   if (!file) return fail(400, "invalid", { fields: ["file"] });
-  const conversation = await checkConversation(file.name, file.bytes, await loadLimits());
+  const conversation = await checkConversation(file.name, file.bytes, await loadLimits(), await loadLabels());
   if (!conversation.ok) return fail(422, conversation.key, { params: conversation.params });
 
   const attached = d.purpose === "Assignment" ? await readFile(form, "pdf") : null;

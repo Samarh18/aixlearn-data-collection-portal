@@ -1,7 +1,8 @@
 import { createHash } from "node:crypto";
 import { db } from "../db";
 import { getFile, listFiles } from "./storage";
-import { checkText, decodeText } from "./transcript";
+import { loadLabels } from "./checks";
+import { checkText, decodeText, Labels } from "./transcript";
 import { sidOf } from "./records";
 
 // The self-check: read every stored file again, run the file checker on it, and compare with what was saved
@@ -12,7 +13,7 @@ export type Problem = { sid: string; issue: string };
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const sha = (data: Uint8Array | string) => createHash("sha256").update(data).digest();
 
-async function inspect(row: Record<string, any>): Promise<string[]> {
+async function inspect(row: Record<string, any>, labels: Labels): Promise<string[]> {
   const issues: string[] = [];
   let bytes: Buffer | null = null;
   try { bytes = await getFile(row.blob_path); } catch { issues.push("the stored conversation file is missing or cannot be read"); }
@@ -20,7 +21,7 @@ async function inspect(row: Record<string, any>): Promise<string[]> {
     const { text, problem } = decodeText(bytes);
     if (problem && (row.source === "portal" || problem === "empty")) issues.push(`the stored file now reads as "${problem}"`);
     if (!sha(text.replace(/\s+/g, " ").trim()).equals(row.text_sha256)) issues.push("the file's text no longer matches the fingerprint saved at upload");
-    const r = checkText(text, row.source === "portal" ? problem : null);
+    const r = checkText(text, row.source === "portal" ? problem : null, undefined, labels);
     const differs = (name: string, stored: unknown, now: unknown) => { if (!same(stored, now)) issues.push(`${name}: saved ${JSON.stringify(stored)}, now ${JSON.stringify(now)}`); };
     differs("turns", row.turns, r.turns.length);
     differs("student turns", row.student_turns, r.studentTurns);
@@ -47,12 +48,13 @@ export async function runHealthCheck(trigger: "daily" | "manual", budgetMs: numb
             s.student_labels, s.model_labels, s.warnings, a.blob_path AS pdf_path, a.sha256 AS pdf_sha256
      FROM submissions s LEFT JOIN assignment_files a ON a.submission_id = s.id ORDER BY s.id`);
   const problems: Problem[] = [];
+  const labels = await loadLabels();
   let next = 0;
   await Promise.all(Array.from({ length: 8 }, async () => {
     while (next < rows.length && Date.now() < deadline) {
       const row = rows[next++];
       let issues: string[];
-      try { issues = await inspect(row); } catch (error) { issues = [`the check itself failed: ${(error as Error).message}`]; }
+      try { issues = await inspect(row, labels); } catch (error) { issues = [`the check itself failed: ${(error as Error).message}`]; }
       for (const issue of issues) problems.push({ sid: sidOf(row.id), issue });
     }
   }));

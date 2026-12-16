@@ -1,6 +1,7 @@
 import { db } from "../db";
 import { loadSubmissions, shortCodeMap, sidOf } from "./records";
 import { getFile } from "./storage";
+import { loadLabels } from "./checks";
 import { countWords, decodeText, parseTranscript } from "./transcript";
 
 // The downloads in the researcher dashboard. Every column name follows the words the website uses.
@@ -106,9 +107,10 @@ export async function turnsCsv(ids: number[], header: boolean, who?: string): Pr
     "turn_id", "participant_id", "submission_id", "file_name", "round", "purpose", "exam_sitting", "course_number", "course_name",
     "turn_index", "category", "category_turn_index", "word_count", "text", "code", "notes",
   ]] : [];
+  const labels = await loadLabels();
   for (const { file, text, s } of await readConversations(ids)) {
     const seen = { student: 0, model: 0 };
-    parseTranscript(text).turns.forEach(([side, body], i) => {
+    parseTranscript(text, labels).turns.forEach(([side, body], i) => {
       const nth = ++seen[side];
       if ((who === "student" || who === "model") && side !== who) return;
       rows.push([
@@ -128,6 +130,15 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
             f.previous_participation AS prev, f.custom, c.grades, c.recontact,
             (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id)::int AS conversations,
+            (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id AND s.joint)::int AS joint_conversations,
+            -- registered students this one worked with: named on their conversations, or naming them on theirs
+            ARRAY(SELECT x.pid FROM (
+                SELECT p2.id AS pid FROM submissions s JOIN partners pr ON pr.submission_id = s.id JOIN participants p2 ON p2.email = pr.email WHERE s.participant_id = p.id
+              UNION
+                SELECT s.participant_id FROM partners pr JOIN submissions s ON s.id = pr.submission_id WHERE pr.email = p.email AND p.email IS NOT NULL
+              ) x ORDER BY x.pid) AS partner_ids,
+            (SELECT count(*) FROM submissions s JOIN partners pr ON pr.submission_id = s.id
+              WHERE s.participant_id = p.id AND NOT EXISTS (SELECT 1 FROM participants p2 WHERE p2.email = pr.email))::int AS partners_not_registered,
             (SELECT q.name FROM question_sets q WHERE q.id = f.question_set) AS profile_version,
             (SELECT q.name FROM surveys v JOIN question_sets q ON q.id = v.question_set WHERE v.participant_id = p.id) AS questionnaire_version
      FROM participants p LEFT JOIN profiles f ON f.participant_id = p.id
@@ -137,11 +148,13 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
   const codes = await shortCodeMap();
   const rows: Cell[][] = header ? [[
     "participant_id", "short_code", "round", "faculty", "faculty_other", "year", "year_other", "gpa", "previous_participation",
-    "consent_grades", "recontact", "conversations", "profile_version", "questionnaire_version", ...headers(custom), ...headers(survey),
+    "consent_grades", "recontact", "conversations", "joint_conversations", "partner_participant_ids", "partner_short_codes", "partners_not_registered", "profile_version", "questionnaire_version", ...headers(custom), ...headers(survey),
   ]] : [];
   for (const p of list) {
     rows.push([p.code, codes.get(p.code) ?? p.code, n.rounds.get(p.round) ?? p.round, p.faculty, p.faculty_other, p.year, p.year_other,
-      p.gpa, p.prev, p.grades, p.recontact, p.conversations, p.profile_version, p.questionnaire_version, ...cells(p.custom, custom), ...cells(p.survey, survey)]);
+      p.gpa, p.prev, p.grades, p.recontact, p.conversations, p.joint_conversations,
+      (p.partner_ids as number[]).map(id => n.codes.get(`P${id}`) ?? "").join(";"),
+      (p.partner_ids as number[]).map(id => codes.get(n.codes.get(`P${id}`) ?? "") ?? "").join(";"), p.partners_not_registered, p.profile_version, p.questionnaire_version, ...cells(p.custom, custom), ...cells(p.survey, survey)]);
   }
   return csvText(rows);
 }

@@ -218,8 +218,6 @@ function parseTranscript(text, labels = exports.LABELS) {
         hasModel = delimiters.model.length > 0;
     }
     turns = turns.map(([speaker, content]) => [speaker, cleanTurn(content)]);
-    if (!hasStudent || !hasModel)
-        warnings.push("only one speaker is marked");
     if (format === "B") {
         const midLine = midLineLabels(text, [...delimiters.student, ...delimiters.model]);
         if (midLine)
@@ -264,7 +262,6 @@ function describeRules(limits) {
             "The same conversation was already uploaded by any student (spacing and line breaks ignored)",
         ],
         warnings: [
-            "Only one speaker is marked",
             "Turns do not alternate between student and model",
             "Some turns are empty",
             "A speaker label appears in the middle of a line",

@@ -30,7 +30,7 @@ async function loadResearch(){
  participants.splice(0,participants.length,...d.data.participants);
  rounds.splice(0,rounds.length,...d.data.rounds);
  submissions=toSubmissions(d.data.submissions);
- checkLimits=c.data.limits;revealed={};winners=[];
+ checkLimits=c.data.limits;customLabels=c.data.custom||[];revealed={};winners=[];
  render();
 }
 
@@ -42,7 +42,7 @@ async function startLive(){
  if(!c.ok)return toast(t(c.error));
  courses.splice(0,courses.length,...c.data.courses);
  questions.splice(0,questions.length,...c.data.questions.map(x=>({...x,retired:false,saved:true})));
- checkLimits=c.data.limits;
+ checkLimits=c.data.limits;setCheckLabels(c.data.labels);
  const me=await api("GET","/me");
  if(me.ok&&me.data.role==="researcher"){R={email:me.data.email,codeSent:false,in:true};view="research";await loadResearch();return}
  if(RESEARCH_PATH){view="research";render();return}

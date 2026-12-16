@@ -188,6 +188,16 @@ CREATE TABLE check_settings (
 );
 INSERT INTO check_settings (min_student_turns, min_model_turns) VALUES (2, 1);
 
+-- Speaker labels the researchers added, on top of the built-in ones (see lib/transcript.ts).
+CREATE TABLE speaker_labels (
+  id       integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  speaker  text NOT NULL CHECK (speaker IN ('student','model')),
+  label    text NOT NULL CHECK (char_length(label) BETWEEN 2 AND 30),
+  added_by text NOT NULL,
+  added_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX speaker_labels_one ON speaker_labels (lower(label));
+
 CREATE TABLE draws (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
   round_id   text NOT NULL REFERENCES rounds,

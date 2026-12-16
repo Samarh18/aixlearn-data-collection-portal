@@ -19,6 +19,19 @@ async function hcLoad(method="GET"){
  if(!r.ok){toast("Couldn't load the self-check.");return false}
  healthRuns=r.data.runs;const out=$("#hc-out");if(out)out.innerHTML=hcHtml();return true;
 }
+// Speaker labels: the built-in ones, and the ones the researchers add. New labels apply to new uploads.
+let customLabels=[];
+function lblPanel(r,labels){
+ const mine=sp=>customLabels.filter(l=>l.speaker===sp);
+ const chips=sp=>mine(sp).map(l=>`<span class="chip acc"><bdi>${esc(l.label)}</bdi> <button class="iconbtn" data-lbl-del="${l.id}" aria-label="Remove the label ${esc(l.label)}" title="Remove">${X_ICON}</button></span>`).join(" ");
+ return `<div class="panel stack"><div><h3>Recognised speaker labels</h3><p class="muted">A line that starts with one of these, followed by a colon, marks who is speaking. Add the labels students use that are missing here. A new label applies to new uploads only.</p></div>
+  <h4>Student</h4><p>${labels(r.studentLabels)} ${chips("student")}</p>
+  <h4>AI model</h4><p>${labels(r.modelLabels)} ${chips("model")}</p>
+  <div class="row" style="gap:8px;align-items:flex-end;flex-wrap:wrap"><label class="f" style="margin:0"><span class="lt">Add a label for</span><select id="lb-who"><option value="student">Student</option><option value="model">AI model</option></select></label>
+   <label class="f" style="margin:0"><span class="lt">Label (2 to 30 characters, no colon)</span><input type="text" id="lb-text" maxlength="30" autocomplete="off"></label>
+   <button class="btn small" id="lb-add">Add label</button></div>
+  <div id="lb-err" class="result err" role="alert" hidden></div></div>`;
+}
 function checksView(){
  const r=Transcript.describeRules(checkLimits);
  const list=a=>`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -34,11 +47,24 @@ function checksView(){
   <div class="panel stack"><h3>What is checked now: conversation file</h3>
    <h4>The file is rejected</h4>${list(r.rejected)}
    <h4>Accepted, but flagged for researchers</h4>${list(r.warnings)}
-   <details><summary>Recognised speaker labels</summary>
-    <h4>Student</h4><p>${labels(r.studentLabels)}</p><h4>AI model</h4><p>${labels(r.modelLabels)}</p></details></div>
+  </div>
+  ${lblPanel(r,labels)}
  </div>`;
 }
 function bindChecks(){
+ const lbErr=m=>{const e=$("#lb-err");e.textContent=m;e.hidden=false};
+ $("#lb-add").onclick=()=>busy($("#lb-add"),async()=>{
+  const label=$("#lb-text").value.trim();
+  if(label.length<2||/[:;：；]/.test(label)){flag([$("#lb-text")]);return lbErr("Write 2 to 30 characters, without a colon.")}
+  if(!LIVE)return toast("Labels can be added on the live site only.");
+  const r=await api("POST","/research/labels",{speaker:$("#lb-who").value,label});
+  if(!r.ok)return lbErr(r.error==="exists"?"This label is already recognised.":"Couldn't add the label.");
+  customLabels.push(r.data.label);toast("Label added. It applies to new uploads.");render()});
+ document.querySelectorAll("[data-lbl-del]").forEach(b=>b.onclick=()=>busy(b,async()=>{
+  if(!LIVE)return;
+  const r=await api("DELETE","/research/labels/"+b.dataset.lblDel);
+  if(!r.ok)return toast(r.error==="inUse"?"A stored conversation was read with this label, so it can't be removed.":"Couldn't remove the label.");
+  customLabels=customLabels.filter(l=>String(l.id)!==b.dataset.lblDel);render()}));
  if(LIVE){hcLoad();$("#hc-run").onclick=()=>busy($("#hc-run"),async()=>{if(await hcLoad("POST"))toast("Self-check finished.")})}
  else $("#hc-run").hidden=true;
  $("#ck-save").onclick=()=>{const read=id=>{const v=$(id).value.trim();return /^\d+$/.test(v)&&+v<=50?+v:null};

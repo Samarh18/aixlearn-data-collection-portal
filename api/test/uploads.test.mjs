@@ -208,6 +208,14 @@ test("researchers download CSVs and files for chosen conversations, and download
   const people = (await call("GET", "/research/data", { cookie: r })).body.participants.map(p => p.pid);
   const part = (await ask("participants", people)).body.csv;
   assert.match(part.split("\r\n")[0], /^participant_id,short_code,round,faculty,faculty_other,year,year_other,gpa,previous_participation,consent_grades,recontact,conversations/);
+  // Who partnered with whom shows in both students' rows (A named B on a joint conversation), and the count of the others.
+  const rowsOf = part.split("\r\n").slice(1, -1).map(l => l.split(","));
+  const cols = part.split("\r\n")[0].split(",");
+  const [ja, ps, np] = ["joint_conversations", "partner_short_codes", "partners_not_registered"].map(c => cols.indexOf(c));
+  const withPartner = rowsOf.filter(row => row[ps]);
+  assert.equal(withPartner.length, 2, "A and B both list each other");
+  assert.ok(withPartner.every(row => /^P_[0-9a-f]{8}$/.test(row[ps])));
+  assert.ok(rowsOf.some(row => Number(row[ja]) >= 1 && Number(row[np]) >= 1), "the joint conversation also named someone not registered");
   for (const text of [conv.join(""), turns.join(""), part]) {
     assert.equal(text.includes("@"), false, "no email addresses");
     assert.equal(/Student [AB]/.test(text), false, "no names");
@@ -266,6 +274,33 @@ test("no uploads while the round is closed", async () => {
   psql("UPDATE rounds SET is_open = false");
   assert.equal((await upload(a, exam, chat("late"))).body.error, "errClosed");
   psql("UPDATE rounds SET is_open = true");
+});
+
+test("researchers add speaker labels by hand; they apply to new uploads", async () => {
+  const r = await signIn(R, "researcher");
+  const label = (method, path, body, cookie = r) => call(method, `/research/labels${path}`, { cookie, body });
+  const odd = tag => `Zed: question ${tag}\nQux: answer ${tag}\nZed: thanks ${tag}`;
+  assert.equal((await label("POST", "", { speaker: "student", label: "Zed" }, b)).status, 403);
+  assert.equal((await upload(b, exam, odd("one"))).body.error, "vMarkers", "unknown labels are refused");
+  for (const bad of [{ speaker: "x", label: "Zed" }, { speaker: "student", label: "Z" }, { speaker: "student", label: "a:b" }, { speaker: "student", label: "x".repeat(31) }])
+    assert.equal((await label("POST", "", bad)).status, 400, JSON.stringify(bad));
+  assert.equal((await label("POST", "", { speaker: "student", label: "user" })).status, 409, "already built in");
+  const zed = (await label("POST", "", { speaker: "student", label: "Zed" })).body.label;
+  const qux = (await label("POST", "", { speaker: "model", label: "Qux" })).body.label;
+  assert.equal((await label("POST", "", { speaker: "model", label: "zed" })).status, 409, "same label twice");
+  assert.deepEqual((await call("GET", "/research/checks", { cookie: r })).body.custom.map(x => x.label), ["Zed", "Qux"]);
+  assert.deepEqual((await call("GET", "/catalog")).body.labels, { student: ["Zed"], model: ["Qux"] });
+  const saved = await upload(b, exam, odd("two"));
+  assert.equal(saved.status, 201, JSON.stringify(saved.body));
+  const sid = saved.body.sid;
+  assert.equal(psql(`SELECT student_labels::text || model_labels::text FROM submissions WHERE id = ${Number(sid.slice(1))}`), "{Zed}{Qux}");
+  assert.match((await call("POST", "/research/export", { cookie: r, body: { kind: "turns", ids: [sid] } })).body.csv, /,student,1,\d+,question two,/);
+  assert.equal((await label("DELETE", `/${zed.id}`)).status, 409, "a stored file was read with it");
+  await call("DELETE", `/submissions/${sid}`, { cookie: b });
+  assert.equal((await label("DELETE", `/${zed.id}`)).status, 200);
+  assert.equal((await label("DELETE", `/${qux.id}`)).status, 200);
+  assert.equal((await label("DELETE", `/${qux.id}`)).status, 404);
+  assert.equal((await upload(b, exam, odd("three"))).body.error, "vMarkers");
 });
 
 test("weekly reminders: only students who asked, who have not uploaded for a week, while a round is open, once a week", async () => {
@@ -476,7 +511,7 @@ test("the general questionnaire: required before uploading, editable afterwards,
   assert.equal(data.participants.find(p => p.survey).survey.sv_ai_frequency, "Every day");
   const pid = data.participants.find(p => p.survey).pid;
   const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "participants", ids: [pid] } })).body.csv.split("\r\n");
-  assert.match(csv[0], /,conversations,profile_version,questionnaire_version,sv_age,sv_gender,sv_ai_frequency,sv_ai_uses,sv_ai_uses_other,sv_ai_tools,sv_ai_tools_other,sv_k_programming,sv_k_prompt_wording,sv_k_ai_technologies,sv_k_wrong_info,sv_k_how_it_answers,sv_k_varied_answers$/);
+  assert.match(csv[0], /,conversations,joint_conversations,partner_participant_ids,partner_short_codes,partners_not_registered,profile_version,questionnaire_version,sv_age,sv_gender,sv_ai_frequency,sv_ai_uses,sv_ai_uses_other,sv_ai_tools,sv_ai_tools_other,sv_k_programming,sv_k_prompt_wording,sv_k_ai_technologies,sv_k_wrong_info,sv_k_how_it_answers,sv_k_varied_answers$/);
   assert.match(csv[1], /,Version \d+,Version \d+,.*25-34,Female,Every day,Studying for exams;Other,Debugging,None,,No,False,Social networks;Streaming services,True,True,True$/);
   assert.equal(csv.join("").includes("@"), false);
 

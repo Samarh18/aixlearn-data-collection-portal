@@ -4,7 +4,7 @@ const TABS=[["overview","Overview"],["participants","Participants"],["submission
 function renderResearch(){
  return `<h1 class="dash-title">Researcher dashboard</h1>
   <div class="dash"><div class="tabs" role="tablist" aria-orientation="vertical">${TABS.map(([k,l])=>`<button role="tab" data-tab="${k}" aria-selected="${tab===k}">${l}</button>`).join("")}</div>
-  <div class="dash-body">${({overview:ovView,participants:partView,submissions:subView,analysis:analysisView,patterns:patView,codebook:cbView,history:historyView,courses:courseView,questions:qView,checks:checksView,lottery:lotView})[tab]()}</div></div>`;
+  <div class="dash-body"><h2 class="tab-heading">${TABS.find(x=>x[0]===tab)[1]}</h2>${({overview:ovView,participants:partView,submissions:subView,analysis:analysisView,patterns:patView,codebook:cbView,history:historyView,courses:courseView,questions:qView,checks:checksView,lottery:lotView})[tab]()}</div></div>`;
 }
 function bindResearch(){
  document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>{tab=b.dataset.tab;preview=null;render();if(LIVE)loadResearch()});

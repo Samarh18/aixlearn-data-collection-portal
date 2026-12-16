@@ -28,7 +28,7 @@ function subView(){
  ${p?`<div class="panel stack"><div class="sectionhead"><h3>${esc(p.file)}</h3><button class="linkbtn" id="pv-close">Close</button></div>
   <p class="muted">${esc(p.course)} ${esc(courseName(p.course))}${p.courseText?": "+esc(p.courseText):""} · ${esc(p.tool)} · ${esc(p.purpose)}${p.purpose==="Exam prep"?" · "+p.moed:""}${p.reason?" · "+esc(p.reason):""} · ${p.ok?p.turns+" messages":"Failed: "+esc(p.error)}${p.pdf?" · "+esc(p.pdf.name):""}</p><div class="transcript">${p.text.split(/\r?\n/).filter(l=>l.trim()).map(l=>{const m=l.match(/^([^:]{1,24}):(.*)$/);return m?`<div class="${/^user$/i.test(m[1].trim())?"":"ai"}"><span class="who">${esc(m[1])}:</span>${esc(m[2])}</div>`:`<div>${esc(l)}</div>`}).join("")}</div></div>`:""}
  ${convFilters(sub,"sub")}
- <div class="panel stack"><div><h3>Download what is shown</h3><p class="muted vsub">Students appear only as their code. The assignments list links each PDF to its student code, course, round, date and assignment number. The PDFs are files students uploaded and are not virus-scanned, so open them with care.</p></div>${dlButtons(["conversations","turns","files","assignments","pdfs"])}</div>
+ <div class="panel stack">${dlButtons(["conversations","turns","files","assignments","pdfs"])}</div>
  <div id="sub-out" class="stack">${subOut()}</div></div>`;
 }
 function bindSubRows(){

@@ -108,3 +108,5 @@ label.inc:has(input:not(:checked)) span{color:var(--muted)}
 .vsec[open]>summary{margin-bottom:10px}
 
 .qprob{margin:8px 0 0;padding-inline-start:20px;font-size:13px;color:var(--err,#b3261e)}
+
+.tab-heading{margin:0 0 14px;font-size:22px;letter-spacing:-.01em}

@@ -27,13 +27,13 @@ function ptOut(){
 function partView(){
  const sel=(k,label,opts)=>`<label class="f"><span class="lt">${label}</span><span class="ctl"><select data-pf="${k}"><option value="">All</option>${opts.map(([v,t])=>`<option value="${esc(v)}"${pf[k]===v?" selected":""}>${esc(t)}</option>`).join("")}</select></span></label>`;
  return `<div class="stack"><p class="muted">Students are shown by code only. A winner's email is shown in the Lottery tab. Choose a group with the filters, then download exactly what is shown.</p>
- <div class="vfilters"><label class="f" style="flex:1 1 220px;max-width:300px"><span class="lt">Student code</span><span class="ctl"><input type="text" id="pf-q" dir="ltr" autocomplete="off" spellcheck="false" placeholder="e.g. P_1a2b" value="${esc(pf.q)}"></span></label>
+ <div class="vfilters"><label class="f" style="flex:1 1 220px;max-width:300px"><span class="lt">Student code</span><span class="ctl"><input type="text" id="pf-q" list="pf-codes" dir="ltr" autocomplete="off" spellcheck="false" placeholder="Search or pick a code" value="${esc(pf.q)}"><datalist id="pf-codes">${participants.map(p=>`<option value="${esc(p.short||p.pid)}"></option>`).join("")}</datalist></span></label>
   ${sel("round","Joined in",rounds.map(r=>[r.id,anRoundName(r)]))}
   ${sel("faculty","Faculty",ptChoices("q_faculty",p=>p.faculty))}
   ${sel("year","Year of study",ptChoices("q_year",p=>p.year))}
   ${sel("uploads","Conversations",[["yes","Has uploaded"],["no","Not uploaded yet"]])}
   <button class="linkbtn" id="pf-clear">Clear filters</button></div>
- <div class="panel stack"><div><h3>Download what is shown</h3><p class="muted vsub">Students appear only as their code.</p></div>${dlButtons(["participants"])}</div>
+ <div class="panel stack">${dlButtons(["participants"])}</div>
  <div id="pt-out" class="stack">${ptOut()}</div></div>`;
 }
 function bindParticipants(){
