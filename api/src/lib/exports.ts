@@ -40,18 +40,21 @@ export const parseIds = (values: unknown, prefix: "S" | "P"): number[] | null =>
 
 export async function conversationsCsv(ids: number[], header: boolean): Promise<string> {
   const [custom, n, list] = [await customQuestions("Each upload"), await names(), await loadSubmissions(undefined, ids)];
+  // The version of the per-conversation questions each conversation was answered under.
+  const versions = new Map((await db().query(
+    "SELECT s.id, q.name FROM submissions s JOIN question_sets q ON q.id = s.question_set WHERE s.id = ANY($1)", [ids])).rows.map(r => [sidOf(r.id), r.name as string]));
   const rows: Cell[][] = header ? [[
     "participant_id", "short_code", "submission_id", "file_name", "source", "moodle_task", "round", "date", "course_number", "course_name", "course_other",
     "ai_tool", "ai_tool_other", "purpose", "exam_sitting", "exam_sitting_reason", "exam_sitting_reason_other",
     "assignment_number", "submitted_with_partner", "partner_participant_ids", "partners_not_registered", "has_assignment_pdf",
-    "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", ...headers(custom),
+    "total_turns", "student_turns", "model_turns", "total_words", "student_words", "model_words", "warnings", "question_version", ...headers(custom),
   ]] : [];
   for (const s of list) {
     rows.push([
       s.code, s.short, s.sid, s.file, s.source, s.task, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
       s.tool, s.toolOther, s.purpose, s.purpose === "Exam prep" ? s.moed : "", s.reason, s.reasonOther,
       s.assignmentNo ?? "", s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
-      s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "),
+      s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "), versions.get(s.sid) ?? "",
       ...cells(s.custom, custom),
     ]);
   }
@@ -124,7 +127,9 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
     `SELECT p.id, p.code, p.joined_round AS round, f.faculty, f.faculty_other, f.year, f.year_other, f.gpa::float AS gpa,
             f.previous_participation AS prev, f.custom, c.grades, c.recontact,
             (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
-            (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id)::int AS conversations
+            (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id)::int AS conversations,
+            (SELECT q.name FROM question_sets q WHERE q.id = f.question_set) AS profile_version,
+            (SELECT q.name FROM surveys v JOIN question_sets q ON q.id = v.question_set WHERE v.participant_id = p.id) AS questionnaire_version
      FROM participants p LEFT JOIN profiles f ON f.participant_id = p.id
      JOIN LATERAL (SELECT grades, recontact FROM consents WHERE participant_id = p.id ORDER BY id DESC LIMIT 1) c ON true
      WHERE p.id = ANY($1) ORDER BY p.id`, [ids]);
@@ -132,11 +137,11 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
   const codes = await shortCodeMap();
   const rows: Cell[][] = header ? [[
     "participant_id", "short_code", "round", "faculty", "faculty_other", "year", "year_other", "gpa", "previous_participation",
-    "consent_grades", "recontact", "conversations", ...headers(custom), ...headers(survey),
+    "consent_grades", "recontact", "conversations", "profile_version", "questionnaire_version", ...headers(custom), ...headers(survey),
   ]] : [];
   for (const p of list) {
     rows.push([p.code, codes.get(p.code) ?? p.code, n.rounds.get(p.round) ?? p.round, p.faculty, p.faculty_other, p.year, p.year_other,
-      p.gpa, p.prev, p.grades, p.recontact, p.conversations, ...cells(p.custom, custom), ...cells(p.survey, survey)]);
+      p.gpa, p.prev, p.grades, p.recontact, p.conversations, p.profile_version, p.questionnaire_version, ...cells(p.custom, custom), ...cells(p.survey, survey)]);
   }
   return csvText(rows);
 }

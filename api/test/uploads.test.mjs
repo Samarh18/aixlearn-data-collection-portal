@@ -426,8 +426,8 @@ test("question versions: drafts, publishing, wording fixes; and the per-conversa
 
   // They come out in the conversations CSV, in the order they were added.
   const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "conversations", ids: [saved.body.sid] } })).body.csv.split("\r\n");
-  assert.match(csv[0], /,warnings,q_goal_reached,q_learning_contribution$/);
-  assert.match(csv[1], /,4,3$/);
+  assert.match(csv[0], /,warnings,question_version,q_goal_reached,q_learning_contribution$/);
+  assert.match(csv[1], /,Version \d+,4,3$/);
   psql("DELETE FROM questions WHERE NOT core");
 });
 
@@ -476,8 +476,8 @@ test("the general questionnaire: required before uploading, editable afterwards,
   assert.equal(data.participants.find(p => p.survey).survey.sv_ai_frequency, "Every day");
   const pid = data.participants.find(p => p.survey).pid;
   const csv = (await call("POST", "/research/export", { cookie: r, body: { kind: "participants", ids: [pid] } })).body.csv.split("\r\n");
-  assert.match(csv[0], /,conversations,sv_age,sv_gender,sv_ai_frequency,sv_ai_uses,sv_ai_uses_other,sv_ai_tools,sv_ai_tools_other,sv_k_programming,sv_k_prompt_wording,sv_k_ai_technologies,sv_k_wrong_info,sv_k_how_it_answers,sv_k_varied_answers$/);
-  assert.match(csv[1], /,25-34,Female,Every day,Studying for exams;Other,Debugging,None,,No,False,Social networks;Streaming services,True,True,True$/);
+  assert.match(csv[0], /,conversations,profile_version,questionnaire_version,sv_age,sv_gender,sv_ai_frequency,sv_ai_uses,sv_ai_uses_other,sv_ai_tools,sv_ai_tools_other,sv_k_programming,sv_k_prompt_wording,sv_k_ai_technologies,sv_k_wrong_info,sv_k_how_it_answers,sv_k_varied_answers$/);
+  assert.match(csv[1], /,Version \d+,Version \d+,.*25-34,Female,Every day,Studying for exams;Other,Debugging,None,,No,False,Social networks;Streaming services,True,True,True$/);
   assert.equal(csv.join("").includes("@"), false);
 
   // A new questionnaire version with a required question: students are asked again, and the answers are stamped.
