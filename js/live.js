@@ -22,11 +22,11 @@ function signedOut(){const email=S.email||S.me?.email||"";S=fresh();S.step="sign
 
 // Everything the dashboard lists, without identities.
 async function loadResearch(){
- const[d,c,qs]=await Promise.all([api("GET","/research/data"),api("GET","/research/checks"),api("GET","/research/questions")]);
+ const[d,c,qs,dr]=await Promise.all([api("GET","/research/data"),api("GET","/research/checks"),api("GET","/research/questions"),api("GET","/research/draws")]);
  if(d.status===401||d.status===403){R={email:"",codeSent:false,in:false};render();return toast("You were signed out. Sign in again.")}
- if(!d.ok||!c.ok||!qs.ok)return toast("We couldn't reach the server.");
+ if(!d.ok||!c.ok||!qs.ok||!dr.ok)return toast("We couldn't reach the server.");
  questions.splice(0,questions.length,...qs.data.questions.map(x=>({...x,saved:true})));
- await qLoadSets();qCur={};qDlg=null;qErr={};
+ pastDraws=dr.data.draws;winners=[];await qLoadSets();qCur={};qDlg=null;qErr={};
  participants.splice(0,participants.length,...d.data.participants);
  rounds.splice(0,rounds.length,...d.data.rounds);
  submissions=toSubmissions(d.data.submissions);

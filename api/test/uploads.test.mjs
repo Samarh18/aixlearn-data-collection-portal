@@ -303,6 +303,49 @@ test("researchers add speaker labels by hand; they apply to new uploads", async 
   assert.equal((await upload(b, exam, odd("three"))).body.error, "vMarkers");
 });
 
+test("rounds are kept by the server, one open at a time; draws are run and recorded by the server", async () => {
+  const r = await signIn(R, "researcher");
+  const post = (path, body, cookie = r) => call("POST", path, { cookie, body });
+  const data = async () => (await call("GET", "/research/data", { cookie: r })).body.rounds;
+
+  assert.equal((await post("/research/rounds", { name: "X", opens: "2027-01-01", closes: "2027-02-01" }, b)).status, 403);
+  for (const bad of [{ name: "", opens: "2027-01-01", closes: "2027-02-01" }, { name: "X", opens: "2027-03-01", closes: "2027-02-01" }, { name: "X", opens: "tomorrow", closes: "2027-02-01" }])
+    assert.equal((await post("/research/rounds", bad)).status, 400, JSON.stringify(bad));
+  const added = (await post("/research/rounds", { name: "Autumn 2027", opens: "2027-10-01", closes: "2028-02-01" })).body.round;
+  assert.deepEqual([added.id, added.open, added.opens], ["R_AUTUMN_2027", false, "2027-10-01"]);
+  assert.equal((await post("/research/rounds", { name: "Autumn 2027", opens: "2027-10-01", closes: "2028-02-01" })).body.round.id, "R_AUTUMN_2027_2");
+  assert.ok((await data()).some(x => x.id === added.id && x.name.en === "Autumn 2027"));
+
+  const wasOpen = psql("SELECT string_agg(id, ',') FROM rounds WHERE is_open");
+  assert.equal((await post(`/research/rounds/${added.id}`, { open: true }, b)).status, 403);
+  assert.equal((await post("/research/rounds/NOPE", { open: true })).status, 404);
+  assert.equal((await post(`/research/rounds/${added.id}`, { open: "yes" })).status, 400);
+  assert.equal((await post(`/research/rounds/${added.id}`, { open: true })).status, 200);
+  assert.equal(psql("SELECT string_agg(id, ',') FROM rounds WHERE is_open"), added.id, "opening one closes the others");
+  assert.equal((await post(`/research/rounds/${added.id}`, { open: false })).status, 200);
+  assert.equal(psql("SELECT count(*) FROM rounds WHERE is_open"), "0");
+  psql("UPDATE rounds SET is_open = true WHERE id = ANY(string_to_array('" + wasOpen + "', ','))");
+  psql("DELETE FROM rounds WHERE id LIKE 'R_AUTUMN_2027%'");
+
+  // Draws: everyone with a ticket is in the pool, each winner once, and the draw is on record.
+  assert.equal((await post("/research/draws", { winners: 1 }, b)).status, 403);
+  for (const bad of [0, -1, 1.5, "x", 500]) assert.equal((await post("/research/draws", { winners: bad })).status, 400, String(bad));
+  const pool = Number(psql("SELECT count(*) FROM participant_tickets WHERE tickets > 0"));
+  assert.ok(pool >= 2);
+  const first = (await post("/research/draws", { winners: 1 })).body.draw;
+  assert.equal(first.winners.length, 1);
+  assert.match(first.winners[0].pid, /^P\d+$/);
+  assert.match(first.winners[0].short, /^P_[0-9a-f]{8}$/);
+  const all = (await post("/research/draws", { winners: 200 })).body.draw;
+  assert.equal(all.winners.length, pool, "more winners asked than people: everyone, once");
+  assert.equal(new Set(all.winners.map(w => w.pid)).size, pool);
+  const listed = (await call("GET", "/research/draws", { cookie: r })).body.draws;
+  assert.deepEqual(listed.map(d => d.id).slice(0, 2), [all.id, first.id], "newest first");
+  assert.equal((await call("GET", "/research/draws", { cookie: b })).status, 403);
+  assert.match(psql("SELECT string_agg(action, ',' ORDER BY id) FROM audit_log WHERE action LIKE 'round %' OR action = 'draw run'"), /round added.*round opened.*round closed.*draw run/);
+  psql("DELETE FROM draws");
+});
+
 test("weekly reminders: only students who asked, who have not uploaded for a week, while a round is open, once a week", async () => {
   const r = await signIn(R, "researcher");
   const mails = () => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(m => m.reminder);
