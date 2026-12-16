@@ -37,7 +37,7 @@ const paTable=(head,rows)=>`<div class="tablewrap"><table><thead><tr>${head.map(
 
 // 1. What goes with answering the scale questions high or low (average, 1 = lowest), by tool, purpose, year, faculty and course.
 function paScalesBy(list,P){
- const dims=[["AI tool",s=>toolKey(s),paLabel.tool],["purpose",s=>s.purpose||null],["year of study",s=>(P.get(s.pid)||{}).year||null],["faculty",s=>(P.get(s.pid)||{}).faculty||null],["course",courseKey,paLabel.course]];
+ const dims=[["AI tool",s=>toolKey(s),paLabel.tool],["purpose",s=>s.purpose||"Unknown"],["year of study",s=>(P.get(s.pid)||{}).year||"Unknown"],["faculty",s=>(P.get(s.pid)||{}).faculty||"Unknown"],["course",courseKey,paLabel.course]];
  return paScales().map(x=>{
   const top=Math.max(...x.opts.map(o=>Number(o.v))),given=list.filter(s=>paNum(s,x)!==null);
   const panels=dims.map(([name,key,label])=>{
@@ -70,8 +70,8 @@ function paLength(list){
 // 3. Who uses AI how: per student, then grouped by faculty, year of study and grade average.
 function paWho(list,P){
  const people=paPeople(list);
- const dims=[["faculty",pid=>(P.get(pid)||{}).faculty||null],["year of study",pid=>(P.get(pid)||{}).year||null],["grade average",pid=>paGpaBand((P.get(pid)||{}).gpa)]];
- const gpaOrder=["Under 70","70–79","80–89","90–100"];
+ const dims=[["faculty",pid=>(P.get(pid)||{}).faculty||"Unknown"],["year of study",pid=>(P.get(pid)||{}).year||"Unknown"],["grade average",pid=>paGpaBand((P.get(pid)||{}).gpa)||"Unknown"]];
+ const gpaOrder=["Under 70","70–79","80–89","90–100","Unknown"];
  const metrics=[["Student share of words","Percent of the words in each conversation that the student wrote, averaged over students.",st=>st.share,v=>v,100,"%"],
   ["Turns per conversation","Average length of a conversation, averaged over students.",st=>st.turns,v=>v,0,""],
   ["Conversations per student","How many conversations each student uploaded, averaged over students.",st=>st.n,v=>v,0,""]];
@@ -101,8 +101,7 @@ function paSitting(list){
 
 // 5. Which tools each faculty uses (share of that faculty's conversations).
 function paToolsByFaculty(list,P){
- list=list.filter(s=>s.tool!=="Unknown");
- const faculties=paByCount(paGroups(list,s=>(P.get(s.pid)||{}).faculty||null)).slice(0,PA_TOP);
+ const faculties=paByCount(paGroups(list,s=>(P.get(s.pid)||{}).faculty||"Unknown")).slice(0,PA_TOP);
  if(!faculties.length)return paEmpty(`Not enough students yet: a faculty needs at least ${PA_MIN}.`);
  const tools=[...new Set(faculties.flatMap(g=>g.subs.map(toolKey)))];
  const total=t=>faculties.reduce((a,g)=>a+g.subs.filter(s=>toolKey(s)===t).length,0);
@@ -123,9 +122,9 @@ function paQuestionnaire(list,P){
  };
  const freq=questions.find(x=>x.id==="sv_ai_frequency");
  if(freq){
-  const gs=paPersonGroups(surveyed,pid=>P.get(pid).survey.sv_ai_frequency||null);
+  const gs=paPersonGroups(surveyed,pid=>P.get(pid).survey.sv_ai_frequency||"Unknown");
   const name=v=>(freq.opts.find(o=>o.v===v)||{en:v}).en;
-  out.push(metricPanels(esc(freq.text.en),"What students said about their everyday AI use, against what they did in the portal.",gs.map(g=>({k:name(g.k),rows:g.rows})),freq.opts.map(o=>o.en)));
+  out.push(metricPanels(esc(freq.text.en),"What students said about their everyday AI use, against what they did in the portal.",gs.map(g=>({k:name(g.k),rows:g.rows})),[...freq.opts.map(o=>o.en),"Unknown"]));
  }
  const kq=questions.filter(x=>x.key&&x.key.length&&(x.type==="choice"||x.type==="multi"));
  if(kq.length){
