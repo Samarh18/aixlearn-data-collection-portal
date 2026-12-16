@@ -268,6 +268,47 @@ test("no uploads while the round is closed", async () => {
   psql("UPDATE rounds SET is_open = true");
 });
 
+test("weekly reminders: only students who asked, who have not uploaded for a week, while a round is open, once a week", async () => {
+  const r = await signIn(R, "researcher");
+  const mails = () => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(m => m.reminder);
+  const counts = async () => (await call("GET", "/research/reminders", { cookie: r })).body;
+  const send = () => call("POST", "/research/reminders", { cookie: r, body: {} });
+  const pid = async cookie => Number((await call("GET", "/me", { cookie })).body.pid.slice(1));
+
+  assert.equal((await call("GET", "/research/reminders", { cookie: a })).status, 403);
+  assert.equal((await call("POST", "/research/reminders", { cookie: a })).status, 403);
+  psql("UPDATE participants SET remind_uploads = false, reminded_at = NULL");
+  assert.deepEqual(await counts(), { optedIn: 0, due: 0 });
+  assert.equal((await send()).body.sent, 0, "nobody asked");
+
+  // Both have uploaded in the last 7 days: nobody is due, even when they asked.
+  psql(`UPDATE participants SET remind_uploads = true WHERE id IN (${await pid(a)}, ${await pid(b)})`);
+  assert.deepEqual(await counts(), { optedIn: 2, due: 0 });
+
+  // A's last conversation was ten days ago; B did not ask.
+  psql(`UPDATE submissions SET created_at = now() - interval '10 days' WHERE participant_id = ${await pid(a)}`);
+  psql(`UPDATE participants SET remind_uploads = false WHERE id = ${await pid(b)}`);
+  assert.deepEqual(await counts(), { optedIn: 1, due: 1 });
+  psql("UPDATE rounds SET is_open = false");
+  assert.equal((await counts()).due, 0, "no open round, no reminders");
+  psql("UPDATE rounds SET is_open = true");
+  psql(`UPDATE consents SET language = 'en' WHERE participant_id = ${await pid(a)}`);
+  const before = mails().length;
+  assert.deepEqual((await send()).body, { sent: 1, failed: 0 });
+  const mail = mails().at(-1);
+  assert.equal(mails().length, before + 1);
+  assert.equal(mail.email, A);
+  assert.equal(mail.language, "en", "in the language they registered in");
+  assert.match(mail.text, /ticket/);
+  assert.match(mail.text, /profile page/);
+  assert.equal((await send()).body.sent, 0, "not twice in the same week");
+  assert.equal((await counts()).due, 0);
+  psql(`UPDATE participants SET reminded_at = now() - interval '8 days' WHERE id = ${await pid(a)}`);
+  assert.equal((await counts()).due, 1, "a week later they are due again");
+  psql("UPDATE participants SET remind_uploads = false, reminded_at = NULL");
+  psql(`UPDATE submissions SET created_at = now() WHERE participant_id = ${await pid(a)}`);
+});
+
 test("withdrawing deletes everything about the student", async () => {
   await upload(b, { ...assignment, partner: "Yes", partnerEmails: [A] }, chat("six"));
   const pid = (await call("GET", "/me", { cookie: a })).body.pid.slice(1);

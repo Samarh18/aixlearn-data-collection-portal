@@ -93,3 +93,55 @@ export async function sendCode(email: string, code: string, _language: Language,
 }
 
 let client: EmailClient | undefined;
+
+// The weekly reminder to upload, in the language the student registered in. Plain, with no images. The address of
+// the site is added as plain text when SITE_URL is set.
+const REMINDER: Record<Language, { subject: string; lines: string[]; stop: string; link: string }> = {
+  he: {
+    subject: "‏תזכורת להעלאת שיחה ל־AIxLearn‏",
+    lines: ["לא העליתם שיחה עם כלי בינה מלאכותית (AI) בשבוע האחרון.",
+      "כל קובץ שמתקבל מוסיף כרטיס להגרלת שוברי BuyMe, ובשיחה על מטלה, העלאת קובץ המטלה ב־PDF מוסיפה כרטיס נוסף."],
+    stop: "אפשר להפסיק לקבל תזכורות בכל עת בדף הפרופיל.", link: "כניסה לאתר",
+  },
+  ar: {
+    subject: "تذكير برفع محادثة إلى AIxLearn",
+    lines: ["لم ترفع محادثة مع أداة ذكاء اصطناعي (AI) خلال الأسبوع الأخير.",
+      "كل ملف مقبول يضيف تذكرة إلى سحب قسائم BuyMe، وفي محادثة حول مهمة يضيف رفع ملف المهمة بصيغة PDF تذكرة أخرى."],
+    stop: "يمكنك إيقاف التذكيرات في أي وقت من صفحة الملف الشخصي.", link: "الدخول إلى الموقع",
+  },
+  en: {
+    subject: "Reminder to upload a conversation to AIxLearn",
+    lines: ["You haven't uploaded a conversation with an AI tool in the past week.",
+      "Each accepted file adds a ticket to the BuyMe voucher draw, and for a conversation about an assignment, uploading the assignment PDF adds one more."],
+    stop: "You can stop these reminders at any time on your profile page.", link: "Sign in",
+  },
+};
+
+export function reminderMail(language: Language, siteUrl = process.env.SITE_URL ?? "") {
+  const w = REMINDER[language], rtl = language !== "en", dir = rtl ? "rtl" : "ltr", align = rtl ? "right" : "left";
+  const url = siteUrl.startsWith("https://") ? siteUrl : "";
+  const body = [...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.stop].join("\n\n");
+  const font = "-apple-system,'Segoe UI',Roboto,Arial,'Noto Sans Hebrew','Noto Sans Arabic',sans-serif";
+  const para = (s: string, extra = "") => `<p dir="${dir}" style="margin:0 0 14px;font-size:15px;line-height:1.6;text-align:${align};${extra}">${s}</p>`;
+  const html = `<!DOCTYPE html><html lang="${language}" dir="${dir}"><head><meta charset="utf-8"><title>${w.subject}</title></head>
+<body style="margin:0;padding:24px 12px;background:#f3f6f5;font-family:${font};color:#10302b;"><div dir="${dir}" style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #d6dfdc;border-radius:12px;padding:24px 28px;">
+${w.lines.map(l => para(l)).join("")}${url ? para(`<a href="${url}" style="color:#0b6b5c;">${w.link}</a>`) : ""}${para(w.stop, "font-size:13px;color:#5a6a66;")}</div></body></html>`;
+  return { subject: w.subject, body, html };
+}
+
+export async function sendReminder(email: string, language: Language, context: Pick<InvocationContext, "log">): Promise<void> {
+  const mail = reminderMail(language);
+  if (process.env.MAIL_MODE === "local" && !process.env.WEBSITE_SITE_NAME) {
+    context.log(`LOCAL MAIL to ${email}: ${mail.subject}\n${mail.body}`);
+    if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, reminder: true, language, text: mail.body }) + "\n");
+    return;
+  }
+  const { MAIL_CONNECTION, MAIL_SENDER } = process.env;
+  if (!MAIL_CONNECTION || !MAIL_SENDER) throw new Error("email sending is not set up");
+  client ??= new EmailClient(MAIL_CONNECTION, { retryOptions: { maxRetries: 1, maxRetryDelayInMs: 2000 } });
+  await client.beginSend({
+    senderAddress: MAIL_SENDER,
+    content: { subject: mail.subject, plainText: mail.body, html: mail.html },
+    recipients: { to: [{ address: email }] },
+  });
+}

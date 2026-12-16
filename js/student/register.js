@@ -26,6 +26,7 @@ function registerView(){
     ${customFields("Profile",P.custom||{})}
    </div>
    <label class="check"><input type="checkbox" id="c-recontact" ${P.recontact?"checked":""}><span>${t("cRecontact")} <span class="muted">${t("opt")}</span></span></label>
+   <label class="check"><input type="checkbox" id="c-remind" ${P.remind?"checked":""}><span>${t("cRemind")} <span class="muted">${t("opt")}</span></span></label>
   </div>
   <div id="rg-err" class="result err" role="alert" hidden></div>
   <div class="row"><button class="btn" id="rg-save">${t(ed?"saveChanges":"saveContinue")}</button></div>
@@ -43,7 +44,7 @@ function bindRegister(){
   const cust=readCustom("Profile",need);
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}
   e.hidden=true;
-  const f={first:g("#rg-first"),last:g("#rg-last"),idnum:g("#rg-id"),backup:g("#rg-backup"),year:g("#rg-year"),yearOther:otherVal("rg-year"),faculty:g("#rg-fac"),facultyOther:otherVal("rg-fac"),gpa:Number(g("#rg-gpa"))||0,prev:g("#rg-prev"),recontact:$("#c-recontact").checked,custom:cust};
+  const f={first:g("#rg-first"),last:g("#rg-last"),idnum:g("#rg-id"),backup:g("#rg-backup"),year:g("#rg-year"),yearOther:otherVal("rg-year"),faculty:g("#rg-fac"),facultyOther:otherVal("rg-fac"),gpa:Number(g("#rg-gpa"))||0,prev:g("#rg-prev"),recontact:$("#c-recontact").checked,remind:$("#c-remind").checked,custom:cust};
   if(!ed){S.draft=f;S.step="consent";render();window.scrollTo({top:0});return} // nothing is saved until consent is given
   if(LIVE)return busy($("#rg-save"),()=>saveProfile(f));
   Object.assign(S.me,f);S.step="home";toast(t("profileUpdated"));

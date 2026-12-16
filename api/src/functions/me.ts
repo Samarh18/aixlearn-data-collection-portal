@@ -25,7 +25,7 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
     `SELECT p.id, i.first_name, i.last_name, i.id_number_enc, i.backup_email, f.*,
             (SELECT recontact FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1) AS recontact,
             (SELECT grades FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1) AS grades,
-            t.tickets, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey
+            p.remind_uploads AS remind, t.tickets, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey
      FROM participants p
      JOIN identities i ON i.participant_id = p.id
      JOIN profiles f ON f.participant_id = p.id
@@ -38,7 +38,7 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
   const profile: Profile = {
     first: r.first_name, last: r.last_name, idnum: decryptId(r.id_number_enc, r.id), backup: r.backup_email ?? "",
     year: r.year, yearOther: r.year_other ?? "", faculty: r.faculty, facultyOther: r.faculty_other ?? "",
-    gpa: Number(r.gpa), prev: r.previous_participation, recontact: r.recontact, custom: r.custom,
+    gpa: Number(r.gpa), prev: r.previous_participation, recontact: r.recontact, remind: r.remind === true, custom: r.custom,
   };
   const answers = r.survey ?? {};
   const survey = { answers, done: surveyDone(answers, await loadQuestions()) };
@@ -66,6 +66,7 @@ async function register(session: Session, body: Record<string, unknown>): Promis
     );
     const id: string | undefined = inserted.rows[0]?.id;
     if (!id) return false;
+    await client.query("UPDATE participants SET remind_uploads = $2 WHERE id = $1", [id, p.remind]);
     await client.query(
       "INSERT INTO identities (participant_id, first_name, last_name, id_number_enc, backup_email) VALUES ($1,$2,$3,$4,$5)",
       [id, p.first, p.last, encryptId(p.idnum, id), p.backup || null],
@@ -104,6 +105,7 @@ async function update(session: Session, body: Record<string, unknown>): Promise<
     // Keep answers to questions that have since been retired.
     const retired = questions.filter(q => q.retired).flatMap(q => [q.id, `${q.id}_other`]);
     const kept = Object.fromEntries(Object.entries(before).filter(([key]) => retired.includes(key)));
+    await client.query("UPDATE participants SET remind_uploads = $2 WHERE id = $1", [id, p.remind]);
 
     await client.query(
       "UPDATE identities SET first_name=$2, last_name=$3, id_number_enc=$4, backup_email=$5 WHERE participant_id=$1",

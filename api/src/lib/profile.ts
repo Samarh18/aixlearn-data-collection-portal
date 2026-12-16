@@ -8,7 +8,7 @@ export type Question = {
 export type Profile = {
   first: string; last: string; idnum: string; backup: string;
   year: string; yearOther: string; faculty: string; facultyOther: string;
-  gpa: number; prev: string; recontact: boolean; custom: Record<string, string>;
+  gpa: number; prev: string; recontact: boolean; remind: boolean; custom: Record<string, string>;
 };
 
 const OTHER = "Other";
@@ -66,7 +66,7 @@ export function readProfile(body: Record<string, unknown>, questions: Question[]
       first, last, idnum, backup,
       year, yearOther: readOther(need, year, body.yearOther, "yearOther"),
       faculty, facultyOther: readOther(need, faculty, body.facultyOther, "facultyOther"),
-      gpa, prev, recontact: body.recontact === true, custom,
+      gpa, prev, recontact: body.recontact === true, remind: body.remind === true, custom,
     },
   };
 }
