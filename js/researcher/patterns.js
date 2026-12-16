@@ -43,7 +43,10 @@ function paScalesBy(list,P){
    if(!groups.length)return "";
    return anPanel(`By ${name}`,`Average answer, 1 to ${top}. In brackets: conversations.`,vzBars(groups.map(g=>[label?label(g.k):g.k,vzAvg(g.subs.map(s=>paNum(s,x))),`n=${g.subs.length}`]),{avg:true,max:top}));
   }).join("");
-  return `<h4>${esc(x.text.en)} <span class="muted" style="font-weight:400">· ${vzNum(given.length)} answers</span></h4>${panels?`<div class="vgrid">${panels}</div>`:paEmpty(`Too few answers so far: a group needs at least ${PA_MIN} students.`)}`;
+  const lo=x.opts[0],hi=x.opts[x.opts.length-1];
+  return `<h4>${esc(x.text.en)} <span class="muted" style="font-weight:400">· ${vzNum(given.length)} answers</span></h4>
+   <p class="muted vsub">Students answer with a number: <b>${esc(lo.v)}</b> = ${esc(lo.en)} … <b>${esc(hi.v)}</b> = ${esc(hi.en)}. Each chart below shows the <b>average answer</b> for one group, so a higher bar means students in that group said this more.</p>
+   ${panels?`<div class="vgrid">${panels}</div>`:paEmpty(given.length?`Too few answers so far: a group needs at least ${PA_MIN} students.`:`No answers yet. Once students answer, this shows the average answer for each AI tool, purpose, year of study, faculty and course.`)}`;
  }).join("")||paEmpty("There are no 1 to 5 scale questions yet. Add them under Questions, as per-conversation multiple-choice questions whose answers are the numbers 1 to 5, and they appear here.");
 }
 
@@ -148,6 +151,7 @@ function paRepeat(list){
 }
 
 function patBody(){
+ anBegin();
  const list=convPick(pat);
  if(!list.length)return paEmpty(anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload.");
  const P=new Map(participants.map(p=>[p.pid,p]));
@@ -163,9 +167,10 @@ function patBody(){
  </div>`;
 }
 function patView(){
- return `<div class="stack viz"><p class="muted">Where two things go together. Choose a group with the filters; everything below describes only that group.</p>${convFilters(pat,"pat")}<div id="pat-out" class="stack">${patBody()}</div></div>`;
+ return `<div class="stack viz"><p class="muted">Where two things go together. Choose a group with the filters; everything below describes only that group.</p>${convFilters(pat,"pat")}${anDlButton("pat-dl")}<div id="pat-out" class="stack">${patBody()}</div></div>`;
 }
 function bindPatterns(){
+ $("#pat-dl").onclick=()=>anDownload("patterns");
  bindConvFilters("pat",pat,()=>{$("#pat-out").innerHTML=patBody();bindAnalysisSections()});
  bindAnalysisSections();
 }

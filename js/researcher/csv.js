@@ -6,6 +6,8 @@ function csv(kind){
   :[["email"],...participants.filter(p=>p.recontact&&!p.withdrawn).map(p=>[p.email])];
  return rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
 }
+// Rows of cells as CSV text.
+const csvOf=rows=>rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
 function downloadCsv(name,text){
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv;charset=utf-8"}));

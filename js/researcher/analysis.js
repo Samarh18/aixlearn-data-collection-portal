@@ -9,8 +9,21 @@ const anTop=(counts,n)=>[...counts.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]
 const anCount=items=>{const m=new Map();items.forEach(x=>m.set(x,(m.get(x)||0)+1));return m};
 // A section that can be folded away with its heading; it stays folded when the filters change.
 const anOpen={};
-const anSection=(key,title,body)=>`<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title}</h3></summary>${body}</details>`;
-const anPanel=(title,sub,body)=>`<div class="panel stack"><div><h3>${title}</h3>${sub?`<p class="muted vsub">${sub}</p>`:""}</div>${body}</div>`;
+// What the page shows, as it is drawn: each panel takes the charts made since the last one, each section the panels.
+let anLog=[];
+const anBegin=()=>{anLog=[];vzLog.length=0};
+const anText=h=>String(h).replace(/<[^>]*>/g,"").replace(/&amp;/g,"&").replace(/&lt;/g,"<").replace(/&gt;/g,">").replace(/\s+/g," ").trim();
+function anCsv(){
+ const rows=[["section","chart","item","value","detail"]];
+ anLog.forEach(p=>p.charts.forEach(c=>{
+  if(c.t==="pairs")c.rows.forEach(r=>c.series.forEach((s,i)=>rows.push([p.section||"",p.title,`${r[0]} · ${s}`,r[i+1],""])));
+  else c.rows.forEach(r=>rows.push([p.section||"",p.title,r[0],r[1],r[2]]))}));
+ return rows;
+}
+const anDownload=which=>{if(!anLog.length)return toast("Nothing to download for these filters.");downloadCsv(`aixlearn_${which}_${new Date().toISOString().slice(0,10)}.csv`,csvOf(anCsv()))};
+const anDlButton=id=>`<div class="row"><button class="btn ghost small" id="${id}">${DL_ICON}<span>Download these results (CSV)</span></button></div>`;
+const anSection=(key,title,body)=>(anLog.forEach(p=>{if(p.section===undefined)p.section=anText(title)}),`<details class="vsec" data-sec="${key}"${anOpen[key]===false?"":" open"}><summary><h3>${title}</h3></summary>${body}</details>`);
+const anPanel=(title,sub,body)=>(anLog.push({title:anText(title),charts:vzLog.splice(0)}),`<div class="panel stack"><div><h3>${title}</h3>${sub?`<p class="muted vsub">${sub}</p>`:""}</div>${body}</div>`);
 const anSummary=a=>a.length?`n = ${vzNum(a.length)} · mean ${vzNum(vzAvg(a))} · median ${vzNum(vzMed(a))}`:"";
 
 // One panel per question asked with every conversation: how many chose each answer in this group.
@@ -54,7 +67,7 @@ function anProfile(people){
 // The general questionnaire, for everyone who has answered it.
 function anSurvey(all){
  const people=all.filter(p=>p.survey);
- const panels=questions.filter(x=>x.scope==="Survey"&&(x.type==="choice"||x.type==="multi")).map(x=>{
+ const one=x=>{
   const given=people.map(p=>p.survey[x.id]).filter(v=>v!==undefined&&v!==""&&!(Array.isArray(v)&&!v.length));
   if(!given.length)return "";
   const counts=anCount(given.flat()),n=given.length;
@@ -63,9 +76,14 @@ function anSurvey(all){
   // A knowledge question has an answer key: say how many got it right (✓ marks the correct answer; for several answers, all of them and no others).
   const key=(x.key||[]).slice().sort(),right=key.length?given.filter(v=>{const g=[].concat(v).slice().sort();return g.length===key.length&&g.every((a,i)=>a===key[i])}).length:null;
   return anPanel(esc(x.text.en)+(x.retired?' <span class="chip neutral">Retired</span>':""),`n = ${vzNum(n)} participant${n===1?"":"s"}${right===null?"":` · <b>${Math.round(right/n*100)}%</b> answered correctly (✓ = correct${x.type==="multi"?"; all of the ticked answers and no others":""})`}${x.type==="multi"?" · several answers allowed, so the percentages add up to more than 100":""}`,vzBars(rows));
- }).join("");
- return panels?anSection("survey","General questionnaire",`<div class="vgrid">${panels}</div>`):"";
+ };
+ // Questions about the students themselves, and the knowledge questions (the ones with a right answer), in two sections.
+ const asked=questions.filter(x=>x.scope==="Survey"&&(x.type==="choice"||x.type==="multi"));
+ const about=asked.filter(x=>!(x.key||[]).length).map(one).join(""),know=asked.filter(x=>(x.key||[]).length).map(one).join("");
+ return (about?anSection("survey","General questionnaire: about the students",`<div class="vgrid">${about}</div>`):"")
+  +(know?anSection("survey-k","General questionnaire: knowledge questions",`<div class="vgrid">${know}</div>`):"");
 }
+
 // The participants behind the chosen group. With no conversation filter on, that is everyone who signed up
 // (the round filter limits it to that round), whether or not they have uploaded. With a course, tool, purpose,
 // sitting or date filter on, it is the participants who have a conversation in the group.
@@ -76,6 +94,7 @@ function anParticipants(list){
  return `<h3>Participants</h3><p class="muted vsub">${vzNum(people.length)} ${anFiltered()?`with a conversation in this group`:`signed up${an.round?" in this round":""}, whether or not they have uploaded anything`}.</p>${anProfile(people)}${anSurvey(people)}`;
 }
 function anBody(){
+ anBegin();
  const list=convPick(an),ps=anParticipants(list);
  if(!list.length)return `<div class="stack">${ps}${anSection("conv","Conversations",`<div class="panel"><p class="muted">${anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload."}</p></div>`)}</div>`;
  const byPerson=new Map();list.forEach(s=>{const p=byPerson.get(s.pid)||{turns:0,words:0,sw:0,mw:0};p.turns+=s.turns;p.words+=s.studentWords+s.modelWords;p.sw+=s.studentWords;p.mw+=s.modelWords;byPerson.set(s.pid,p)});
@@ -122,10 +141,11 @@ function anBody(){
 }
 
 function analysisView(){
- return `<div class="stack viz"><p class="muted">Choose a group with the filters. They narrow the conversation charts and the participants behind them. With no filter, the participant charts cover everyone who signed up, including students who haven't uploaded yet.</p>${convFilters(an,"an")}<div id="an-out" class="stack">${anBody()}</div></div>`;
+ return `<div class="stack viz"><p class="muted">Choose a group with the filters. They narrow the conversation charts and the participants behind them. With no filter, the participant charts cover everyone who signed up, including students who haven't uploaded yet.</p>${convFilters(an,"an")}${anDlButton("an-dl")}<div id="an-out" class="stack">${anBody()}</div></div>`;
 }
 const bindAnalysisSections=()=>document.querySelectorAll("details[data-sec]").forEach(d=>d.ontoggle=()=>{anOpen[d.dataset.sec]=d.open});
 function bindAnalysis(){
+ $("#an-dl").onclick=()=>anDownload("analysis");
  bindConvFilters("an",an,()=>{$("#an-out").innerHTML=anBody();bindAnalysisSections()});
  bindAnalysisSections();
 }
