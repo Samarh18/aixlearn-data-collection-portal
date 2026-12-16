@@ -14,7 +14,9 @@ const partnerPids=s=>s.partnerPids||(s.partnerEmails||[]).map(e=>partnerRec(e)?.
 const partnerUnreg=s=>s.unregistered||(s.unregisteredCount!=null?Array(s.unregisteredCount).fill(""):(s.partnerEmails||[]).filter(e=>!partnerRec(e)));
 const pdfName=s=>`AIX-${s.sid}-${s.pid}-${s.course}-assignment.pdf`;
 const courseHtml=s=>s.course==="other"?`${esc(lbl("Other"))}${s.courseText?` <span class="muted">${esc(s.courseText)}</span>`:""}`:`<bdi>${esc(s.course)}</bdi> <span class="muted">${esc(cName(s.course))}</span>`;
-const ticketTotal=pid=>submissions.filter(s=>s.pid===pid&&!s.prePortal).reduce((a,s)=>a+ticketsFor(s),0);
+// Agreeing to share the grades earns one more ticket (not for people from earlier waves, who never saw the offer).
+const gradesTicket=pid=>{const p=S.me&&S.me.pid===pid?S.me:participants.find(x=>x.pid===pid);return p&&p.consentGrades&&!p.legacySource&&!p.withdrawn?1:0};
+const ticketTotal=pid=>submissions.filter(s=>s.pid===pid&&!s.prePortal).reduce((a,s)=>a+ticketsFor(s),0)+gradesTicket(pid);
 
 // For analysis, "Other" is replaced by what the student typed (empty text stays "Other").
 const typedText=t=>String(t||"").trim().replace(/\s+/g," ");

@@ -2,7 +2,7 @@
 
 
 // The server's record in the shape the pages use.
-const toMe=d=>({...d.profile,email:d.email,pid:d.pid,tickets:d.tickets,survey:d.survey||{answers:{},done:true},consentGrades:true,withdrawn:false});
+const toMe=d=>({...d.profile,email:d.email,pid:d.pid,tickets:d.tickets,survey:d.survey||{answers:{},done:true},consentGrades:d.consentGrades===true,withdrawn:false});
 // The pages expect each submission to have a text; it is only fetched for a researcher's preview.
 const toSubmissions=list=>list.map(s=>({...s,text:""}));
 function showMe(data){

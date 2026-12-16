@@ -30,7 +30,7 @@ async function signIn(email, role = "student") {
 const form = {
   first: "Samar", last: "Test", idnum: "000000000", backup: "", year: "Year 2", faculty: "Other",
   facultyOther: "Made-up faculty", gpa: 0, prev: "No", recontact: false, custom: {},
-  consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true, language: "ar",
+  consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: false, language: "ar",
 };
 const A = "student.a@campus.technion.ac.il";
 const B = "student.b@campus.technion.ac.il";
@@ -206,6 +206,20 @@ test("consent: the signature is required, the grades box is optional, the recont
   const done = await call("POST", "/me", { cookie, body: { ...form, consentGrades: false, recontact: true } });
   assert.equal(done.status, 201);
   assert.equal(psql(`SELECT version||' '||participate||' '||grades||' '||recontact||' '||(signature IS NOT NULL) FROM consents c JOIN participants p ON p.id = c.participant_id WHERE p.email = '${C}'`), "2026-12-v1 true false true true");
+  psql(`DELETE FROM participants WHERE email = '${C}'`);
+});
+
+test("agreeing to share the grades earns one ticket, and declining does not", async () => {
+  const C = "student.grades@campus.technion.ac.il";
+  const cookie = await signIn(C);
+  const made = await call("POST", "/me", { cookie, body: { ...form, consentGrades: true } });
+  assert.equal(made.status, 201);
+  assert.equal(made.body.tickets, 1);
+  const again = (await call("GET", "/me", { cookie })).body;
+  assert.deepEqual([again.tickets, again.consentGrades], [1, true]);
+  psql(`DELETE FROM participants WHERE email = '${C}'`);
+  const declined = await call("POST", "/me", { cookie: await signIn(C), body: { ...form, consentGrades: false } });
+  assert.deepEqual([declined.body.tickets, (await call("GET", "/me", { cookie: await signIn(C) })).body.consentGrades], [0, false]);
   psql(`DELETE FROM participants WHERE email = '${C}'`);
 });
 

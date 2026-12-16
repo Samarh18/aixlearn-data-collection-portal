@@ -21,6 +21,7 @@ function consentView(){
    </article>
    <div class="consent-act">
     <label class="check" dir="rtl" lang="he"><input type="checkbox" id="c-grades" ${c.grades?"checked":""}><span>${esc(C.gradesLabel)}</span></label>
+    <p class="hint">${t("gradesTicket")}</p>
     <p class="consent-decl" dir="rtl" lang="he"><b>${esc(C.declarationLabel)}</b> ${esc(C.declaration)}</p>
    <div class="sigbox">
     <div class="sig-top"><span class="lt">${t("sigLabel")}${STAR}</span><button class="linkbtn" id="sig-clear" type="button">${t("sigClear")}</button></div>

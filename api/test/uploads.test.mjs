@@ -35,7 +35,7 @@ async function signIn(email, role = "student") {
 }
 const register = (cookie, first) => call("POST", "/me", { cookie, body: {
   first, last: "Mock", idnum: "000000000", year: "Year 1", faculty: "Physics", gpa: 0, prev: "No",
-  recontact: true, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: true } });
+  recontact: true, consentSignature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", consentParticipate: true, consentGrades: false } });
 
 // A tiny valid PDF with the given page drawing.
 function pdf(drawing, { locked = false } = {}) {

@@ -229,7 +229,10 @@ CREATE TRIGGER assignment_files_blob AFTER DELETE ON assignment_files
 -- Tickets are always calculated: one per conversation + one per different assignment file per student.
 CREATE VIEW participant_tickets AS
 SELECT p.id AS participant_id,
-       (count(s.id) + count(DISTINCT coalesce(a.text_sha256, a.sha256)))::integer AS tickets
+       (count(s.id) + count(DISTINCT coalesce(a.text_sha256, a.sha256))
+         -- agreeing to share the grades (the latest consent) earns one more; people from earlier waves never saw the offer
+         + CASE WHEN p.legacy_source IS NULL AND coalesce((SELECT c.grades FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1), false)
+                THEN 1 ELSE 0 END)::integer AS tickets
 FROM participants p
 LEFT JOIN submissions s ON s.participant_id = p.id AND s.source = 'portal'   -- earlier-wave files earn no tickets
 LEFT JOIN assignment_files a ON a.submission_id = s.id
