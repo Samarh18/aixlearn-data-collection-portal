@@ -101,6 +101,11 @@ for (const it of usable) groups.set(it.hex, [...(groups.get(it.hex) ?? []), it])
 const keep = [], dropped = [], review = [];
 for (const g of groups.values()) {
   g.sort(cmp);
+  // The same conversation sent twice: the kept copy takes the exam sitting, and a real course number, from the other copies if it lacks them from the other copies.
+  for (const f of ["exam_sitting"])
+    if (!String(g[0][f] ?? "").trim()) { const o = g.slice(1).find(x => String(x[f] ?? "").trim()); if (o) g[0][f] = o[f]; }
+  // and the real course number, when the kept copy only has typed text for the course
+  if (!/^\d{5,8}$/.test((g[0].course_number ?? "").trim())) { const o = g.slice(1).find(x => /^\d{5,8}$/.test((x.course_number ?? "").trim())); if (o) { g[0].course_number = o.course_number; g[0].course_name = o.course_name; } }
   keep.push(g[0]);
   for (const d of g.slice(1)) dropped.push({ ...d, keptRel: g[0].rel, keptWave: g[0].wave });
   const pids = new Set(g.map(x => x.pid).filter(Boolean));
