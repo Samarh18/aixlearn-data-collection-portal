@@ -13,6 +13,8 @@ test("only listed addresses may sign in", () => {
   withEnv({ ALLOWED_EMAILS: "one.test@technion.ac.il, Two.Test@technion.ac.il" }, () => {
     assert.equal(access.mayEnter("two.test@technion.ac.il"), true);
     assert.equal(access.mayEnter("other.test@technion.ac.il"), false);
+    assert.equal(access.mayEnter("two.test+test3@technion.ac.il"), true);
+    assert.equal(access.mayEnter("other.test+test3@technion.ac.il"), false);
   });
 });
 

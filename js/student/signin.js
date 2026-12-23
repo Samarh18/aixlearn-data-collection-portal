@@ -19,7 +19,9 @@ function signinView(){
  </div>`;
 }
 function bindSignin(){
- const err=m=>{const e=$("#si-err");e.textContent=m;e.hidden=false};
+ // Every failed try visibly reacts: the message is replaced and shakes, and so does the button.
+ const err=m=>{const e=$("#si-err");e.hidden=true;e.textContent=m;e.hidden=false;
+  [e,$("#si-send")||$("#si-verify")].forEach(x=>{if(!x)return;x.classList.remove("shake");void x.offsetWidth;x.classList.add("shake")})};
  if(!LIVE){$("#si-demo").onclick=()=>{S.me=participants[0];S.step="home";render()};
   $("#si-new").onclick=()=>{S.email="new.student@campus.technion.ac.il";S.step="register";render()}}
  if(!S.codeSent){const send=$("#si-send");send.onclick=()=>{const v=$("#si-email").value;if(!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();
