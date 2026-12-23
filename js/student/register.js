@@ -13,7 +13,7 @@ function registerView(){
     <label class="f"><span class="lt">${t("first")}${STAR}</span><span class="ctl"><input type="text" id="rg-first" dir="auto" maxlength="60" value="${v("first")}"></span><span class="hint"></span></label>
     <label class="f"><span class="lt">${t("last")}${STAR}</span><span class="ctl"><input type="text" id="rg-last" dir="auto" maxlength="60" value="${v("last")}"></span><span class="hint"></span></label>
     <label class="f"><span class="lt">${t("idnum")}${STAR}</span><span class="ctl"><input type="text" id="rg-id" dir="ltr" inputmode="numeric" maxlength="9" value="${v("idnum")}"></span><span class="hint"></span></label>
-    <label class="f"><span class="lt">${t("backup")}</span><span class="ctl"><input type="email" id="rg-backup" dir="ltr" maxlength="100" value="${v("backup")}"></span><span class="hint">${t("backupHint")}</span></label>
+    <label class="f"><span class="lt">${t("backup")}</span><span class="ctl"><input type="email" id="rg-backup" dir="ltr" maxlength="100" value="${v("backup")}"></span></label>
    </div>
   </div>
   <div class="panel stack">

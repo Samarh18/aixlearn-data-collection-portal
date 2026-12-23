@@ -6,7 +6,7 @@ function stepsBar(current){
  const once=[["signed","stepSigned"],["register","stepRegister"],["consent","stepConsent"],...(surveyAsked().length?[["survey","stepSurvey"]]:[])];
  const all=[...once,["upload","stepUpload"]];
  const at=all.findIndex(x=>x[0]===current);
- const item=(x,i)=>`<li class="${i<at?"done":i===at?"on":""}"${i===at?' aria-current="step"':""}>${t(x[1])}</li>`;
+ const item=(x,i)=>`<li class="${i<at?"done":i===at?"on":""}"${i===at?' aria-current="step"':""}><span class="sl">${t(x[1])}</span></li>`;
  const arrow='<li class="arr" aria-hidden="true">\u2192</li>';
  return `<div class="steps-wrap" role="group" aria-label="${esc(t("stepsLabel"))}">
   <div class="grp"><small class="grp-note">${t("stepOnce")}</small><ol class="steps">${once.map((x,i)=>item(x,i)).join(arrow)}</ol></div>
