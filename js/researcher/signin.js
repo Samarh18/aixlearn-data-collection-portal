@@ -16,8 +16,7 @@ function rSigninView(){
  </div>`;
 }
 function bindRSignin(){
- const err=m=>{const e=$("#ra-err");e.hidden=true;e.textContent=m;e.hidden=false;
-  [e,$("#ra-send")||$("#ra-verify")].forEach(x=>{if(!x)return;x.classList.remove("shake");void x.offsetWidth;x.classList.add("shake")})};
+ const err=m=>{const e=$("#ra-err");e.textContent=m;e.hidden=false};
  $("#ra-student").onclick=()=>{if(RESEARCH_PATH)location.assign("/");else setView("student")};
  const TEXT={errNotOpen:"The portal isn't open yet.",errServer:"We couldn't reach the server. Check your connection and try again.",errSend:"We couldn't send the email. Try again in a few minutes.",errBusy:"Too many requests from this network. Try again later.",errEmail:"Enter a valid email address.",errCode:"That code is incorrect or expired. Check the latest email and try again."};
  if(!R.codeSent){const send=$("#ra-send");send.onclick=()=>{const v=$("#ra-email").value.trim().toLowerCase();
