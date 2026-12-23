@@ -8,3 +8,9 @@ export function mayEnter(email: string): boolean {
   if (!list) return !process.env.WEBSITE_SITE_NAME;
   return list === "*" || list.toLowerCase().split(",").some(a => base(a.trim()) === base(email));
 }
+
+// Non-Technion addresses allowed to sign in as students while testing (TEST_STUDENT_EMAILS, comma-separated, exact).
+// Leave it empty at launch.
+export function isTestStudent(email: string): boolean {
+  return (process.env.TEST_STUDENT_EMAILS ?? "").toLowerCase().split(",").some(a => a.trim() !== "" && a.trim() === email);
+}

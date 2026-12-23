@@ -29,6 +29,7 @@
 .grp-note{display:block;border-bottom:2px solid var(--line);padding-bottom:3px;text-align:center;font-size:12px;color:var(--muted)}
 .steps-wrap>.arr-top{padding-top:25px}
 .note{background:var(--sunk);border-radius:10px;padding:12px 14px;font-size:13px}
+.contact .caddr{display:inline-flex;align-items:center;gap:4px;white-space:nowrap}
 .contact{border:1px dashed var(--line);background:transparent;display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px}
 .iconbtn{display:inline-grid;place-items:center;width:30px;height:30px;border:0;border-radius:6px;background:none;color:var(--accent);cursor:pointer}
 .iconbtn:hover{background:var(--accent-soft)}

@@ -1,7 +1,7 @@
 import { app, HttpRequest, HttpResponseInit, InvocationContext } from "@azure/functions";
 import { randomInt, timingSafeEqual } from "node:crypto";
 import { db } from "../db";
-import { mayEnter } from "../lib/access";
+import { isTestStudent, mayEnter } from "../lib/access";
 import { clientAddress, fail, isTechnion, readJson, str } from "../lib/http";
 import { CODE_MAIL, Language, sendCode } from "../lib/mail";
 import { forget, waitFor } from "../lib/ratelimit";
@@ -20,7 +20,7 @@ function readWho(body: Record<string, unknown>): { email: string; role: Role } |
   // Students must use a Technion address. A researcher may use any address, but only one on the researchers list
   // gets a code (checked below), so this lets no one else in.
   const shapeOk = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
-  return email.length <= 100 && (role === "researcher" ? shapeOk : isTechnion(email)) ? { email, role } : null;
+  return email.length <= 100 && (role === "researcher" ? shapeOk : isTechnion(email) || (shapeOk && isTestStudent(email))) ? { email, role } : null;
 }
 
 app.http("auth-code", {

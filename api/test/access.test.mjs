@@ -32,3 +32,11 @@ test("the visitor address ignores what the visitor claims", () => {
   assert.equal(from("198.51.100.4"), "198.51.100.4");
   assert.equal(from(""), "unknown");
 });
+
+test("test students: only the listed non-Technion addresses", () => {
+  withEnv({ TEST_STUDENT_EMAILS: "tester@example.com" }, () => {
+    assert.equal(access.isTestStudent("tester@example.com"), true);
+    assert.equal(access.isTestStudent("other@example.com"), false);
+  });
+  withEnv({ TEST_STUDENT_EMAILS: "" }, () => assert.equal(access.isTestStudent("tester@example.com"), false));
+});

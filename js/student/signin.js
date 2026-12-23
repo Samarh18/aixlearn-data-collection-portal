@@ -22,7 +22,7 @@ function bindSignin(){
  const err=m=>{const e=$("#si-err");e.textContent=m;e.hidden=false};
  if(!LIVE){$("#si-demo").onclick=()=>{S.me=participants[0];S.step="home";render()};
   $("#si-new").onclick=()=>{S.email="new.student@campus.technion.ac.il";S.step="register";render()}}
- if(!S.codeSent){const send=$("#si-send");send.onclick=()=>{const v=$("#si-email").value;if(!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();
+ if(!S.codeSent){const send=$("#si-send");send.onclick=()=>{const v=$("#si-email").value;if(LIVE?!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim()):!isTechnion(v))return err(t("errEmail"));S.email=v.trim().toLowerCase();
   const next=()=>{S.codeSent=true;render()};
   if(!LIVE){requestCode(S.email);return next()}
   if(!canSend(S.email))return next();
