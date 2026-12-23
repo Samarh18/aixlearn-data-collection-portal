@@ -23,8 +23,7 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
   const rounds = await db().query(
     `SELECT id, name, to_char(opens, 'YYYY-MM-DD') AS opens, to_char(closes, 'YYYY-MM-DD') AS closes, is_open AS open
      FROM rounds ORDER BY opens DESC NULLS LAST`);
-  // Unregistered partners are only counted here; their addresses need "Show identity".
-  const submissions = (await loadSubmissions()).map(({ unregistered, ...s }) => ({ ...s, unregisteredCount: unregistered.length }));
+  const submissions = await loadSubmissions();
   const short = await shortCodeMap();
   return {
     jsonBody: {
@@ -36,6 +35,7 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
 
 researcherRoute("research-identity", "research/identity/{pid}", ["POST"], async (request, session) => {
   const id = numberFrom(request.params.pid, "P");
+  if (id) await audit(session.email, "identity shown", `P${id}`);
   const { rows } = id
     ? await db().query(
       `SELECT i.first_name AS first, i.last_name AS last, p.email FROM participants p
@@ -50,20 +50,11 @@ researcherRoute("research-identity", "research/identity/{pid}", ["POST"], async 
   return { jsonBody: rows[0] };
 });
 
-researcherRoute("research-partners", "research/partners/{sid}", ["POST"], async (request, session) => {
-  const id = numberFrom(request.params.sid, "S");
-  if (!id) return fail(404, "notFound");
-  const { rows } = await db().query(
-    `SELECT email FROM partners x WHERE submission_id = $1
-     AND NOT EXISTS (SELECT 1 FROM participants q WHERE q.email = x.email) ORDER BY email`, [id]);
-  await audit(session.email, "partner identity shown", request.params.sid);
-  return { jsonBody: { emails: rows.map(r => r.email) } };
-});
-
-researcherRoute("research-transcript", "research/submissions/{sid}/text", ["GET"], async request => {
+researcherRoute("research-transcript", "research/submissions/{sid}/text", ["GET"], async (request, session) => {
   const id = numberFrom(request.params.sid, "S");
   const row = id ? (await db().query("SELECT blob_path FROM submissions WHERE id = $1", [id])).rows[0] : null;
   if (!row) return fail(404, "notFound");
+  await audit(session.email, "conversation opened", `S${id}`);
   return { jsonBody: { text: decodeText(await getFile(row.blob_path)).text } };
 });
 
@@ -76,7 +67,7 @@ researcherRoute("research-recontact", "research/recontact", ["POST"], async (_re
 });
 
 // Downloads. The page asks for a few at a time, so any number of conversations can be downloaded.
-// Downloads are not written to the audit log. The assignment PDFs are student uploads and are not virus-scanned.
+// Each request is written to the audit log (what and how many). The assignment PDFs are student uploads and are not virus-scanned.
 const KINDS = {
   conversations: { prefix: "S" },
   turns: { prefix: "S" },
@@ -86,12 +77,13 @@ const KINDS = {
   pdfs: { prefix: "S" },
 } as const;
 
-researcherRoute("research-export", "research/export", ["POST"], async request => {
+researcherRoute("research-export", "research/export", ["POST"], async (request, session) => {
   const body = await readJson(request);
   const kind = typeof body?.kind === "string" && body.kind in KINDS ? (body.kind as keyof typeof KINDS) : null;
   const ids = kind ? parseIds(body?.ids, KINDS[kind].prefix) : null;
   if (!kind || !ids?.length) return fail(400, "badRequest");
   const header = body?.header !== false;
+  await audit(session.email, "download", `${kind}, ${ids.length} item(s)`);
   if (kind === "files") return { jsonBody: { files: (await readConversations(ids)).map(({ file, text }) => ({ name: file, text })) } };
   if (kind === "pdfs") return { jsonBody: { files: await readPdfs(ids) } };
   const build = { conversations: conversationsCsv, turns: turnsCsv, participants: participantsCsv, assignments: assignmentsCsv }[kind];
@@ -109,4 +101,13 @@ researcherRoute("research-courses", "research/courses", ["POST"], async (request
   if (!rowCount) return fail(409, "exists");
   await audit(session.email, "course added", num);
   return { jsonBody: { ok: true } };
+});
+
+// The audit log, newest first (read only).
+researcherRoute("research-audit", "research/audit", ["GET"], async () => {
+  const { rows } = await db().query(
+    `SELECT to_char(at AT TIME ZONE 'Asia/Jerusalem', 'YYYY-MM-DD HH24:MI:SS') AS at, actor, action, coalesce(target, '') AS target
+     FROM audit_log ORDER BY id DESC LIMIT 2000`);
+  const { rows: [{ n }] } = await db().query("SELECT count(*)::int AS n FROM audit_log");
+  return { jsonBody: { entries: rows, total: n } };
 });

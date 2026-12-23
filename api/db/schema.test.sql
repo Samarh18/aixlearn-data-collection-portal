@@ -20,7 +20,7 @@ INSERT INTO submissions (participant_id, round_id, course_num, tool, purpose, jo
  (1001, 'DEV', '01040031', 'ChatGPT', 'Assignment', true,  4, '\x02', 'c/2'),
  (1002, 'DEV', '01040031', 'Gemini',  'Assignment', false, 4, '\x03', 'c/3');
 INSERT INTO assignment_files (submission_id, sha256, blob_path) VALUES (1, '\xaa', 'p/1'), (2, '\xaa', 'p/2'), (3, '\xaa', 'p/3');
-INSERT INTO partners VALUES (2, 'student.b.mock@technion.ac.il');
+INSERT INTO partners VALUES (2, 'P_' || repeat('b', 64));
 
 SELECT expect((SELECT tickets FROM participant_tickets WHERE participant_id = 1001) = 3, 'same PDF twice: 2 conversations + 1');
 SELECT expect((SELECT tickets FROM participant_tickets WHERE participant_id = 1002) = 2, 'a classmate gets their own PDF ticket');
@@ -50,6 +50,6 @@ SELECT expect((SELECT count(*) FROM blob_deletions) = 2, 'removed conversation q
 
 DELETE FROM participants WHERE id = 1001;   -- withdrawal
 SELECT expect((SELECT count(*) FROM submissions WHERE participant_id = 1001) = 0, 'withdrawal removes submissions');
-SELECT expect((SELECT count(*) FROM partners) = 0, 'withdrawal removes partner emails');
+SELECT expect((SELECT count(*) FROM partners) = 0, 'withdrawal removes partner codes');
 SELECT expect((SELECT count(*) FROM blob_deletions) = 4, 'withdrawal queues every file');
 ROLLBACK;

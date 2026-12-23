@@ -10,6 +10,7 @@ import { loadQuestions } from "../lib/questions";
 import { waitFor } from "../lib/ratelimit";
 import { loadSubmissions, sidOf } from "../lib/records";
 import { getSession, Session } from "../lib/session";
+import { pseudonymCode } from "../lib/secrets";
 import { purgeFiles, putFile } from "../lib/storage";
 import { surveyDone } from "../lib/survey";
 
@@ -138,7 +139,7 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
           [submissionId, pdf.sha256, pdf.textSha256, pdfPath]);
       }
       for (const email of d.partnerEmails) {
-        await client.query("INSERT INTO partners (submission_id, email) VALUES ($1, $2)", [submissionId, email]);
+        await client.query("INSERT INTO partners (submission_id, code) VALUES ($1, $2)", [submissionId, pseudonymCode(email)]);
       }
       await client.query("DELETE FROM blob_deletions WHERE blob_path = ANY($1)", [paths]);
       return submissionId;

@@ -26,7 +26,7 @@
 .landing .contact .iconbtn svg{width:20px;height:20px}
 .lp-who a.lab{color:var(--fg);font-weight:500;text-decoration:underline;text-decoration-color:var(--accent);text-underline-offset:3px}
 .lp-who a.lab:hover{color:var(--accent)}
-@media (max-width:760px){.landing h1{font-size:25px}.landing h1 .q{font-size:.72em}.lp-steps{grid-template-columns:1fr}.lp-steps li::before{inset-inline-start:auto;inset-inline-end:10px}.lp-steps li{flex-direction:row;text-align:start;padding:12px 14px}}
+@media (max-width:760px){.landing h1{font-size:25px}.landing h1 .q{font-size:.72em}.lp-steps{grid-template-columns:1fr}.lp-steps li::before{top:50%;transform:translateY(-50%);inset-inline-start:14px;font-size:14px}.lp-steps li{flex-direction:row;text-align:start;padding:12px 14px;padding-inline-start:40px}}
 
 .pdfsec{border:1.5px dashed var(--ticket);border-radius:12px;padding:18px;display:flex;flex-direction:column;gap:14px;background:var(--ticket-soft)}
 .pdfsec .filehead h3{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}

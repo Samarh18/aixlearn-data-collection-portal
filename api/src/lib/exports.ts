@@ -54,7 +54,7 @@ export async function conversationsCsv(ids: number[], header: boolean): Promise<
     rows.push([
       s.code, s.short, s.sid, s.file, s.source, s.task, n.rounds.get(s.round) ?? s.round, s.date, s.course, n.courses.get(s.course) ?? "", s.courseText,
       s.tool, s.toolOther, s.purpose, s.purpose === "Exam prep" ? s.moed : "", s.reason, s.reasonOther,
-      s.assignmentNo ?? "", s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregistered.length : "", s.pdf ? "Yes" : "No",
+      s.assignmentNo ?? "", s.partner, s.partnerPids.map(p => n.codes.get(p) ?? "").join(";"), s.partner === "Yes" ? s.unregisteredCount : "", s.pdf ? "Yes" : "No",
       s.turns, s.studentTurns, s.modelTurns, s.studentWords + s.modelWords, s.studentWords, s.modelWords, (s.warnings ?? []).join("; "), versions.get(s.sid) ?? "",
       ...cells(s.custom, custom),
     ]);
@@ -133,12 +133,12 @@ export async function participantsCsv(ids: number[], header: boolean): Promise<s
             (SELECT count(*) FROM submissions s WHERE s.participant_id = p.id AND s.joint)::int AS joint_conversations,
             -- registered students this one worked with: named on their conversations, or naming them on theirs
             ARRAY(SELECT x.pid FROM (
-                SELECT p2.id AS pid FROM submissions s JOIN partners pr ON pr.submission_id = s.id JOIN participants p2 ON p2.email = pr.email WHERE s.participant_id = p.id
+                SELECT p2.id AS pid FROM submissions s JOIN partners pr ON pr.submission_id = s.id JOIN participants p2 ON p2.code = pr.code WHERE s.participant_id = p.id
               UNION
-                SELECT s.participant_id FROM partners pr JOIN submissions s ON s.id = pr.submission_id WHERE pr.email = p.email AND p.email IS NOT NULL
+                SELECT s.participant_id FROM partners pr JOIN submissions s ON s.id = pr.submission_id WHERE pr.code = p.code
               ) x ORDER BY x.pid) AS partner_ids,
             (SELECT count(*) FROM submissions s JOIN partners pr ON pr.submission_id = s.id
-              WHERE s.participant_id = p.id AND NOT EXISTS (SELECT 1 FROM participants p2 WHERE p2.email = pr.email))::int AS partners_not_registered,
+              WHERE s.participant_id = p.id AND NOT EXISTS (SELECT 1 FROM participants p2 WHERE p2.code = pr.code))::int AS partners_not_registered,
             (SELECT q.name FROM question_sets q WHERE q.id = f.question_set) AS profile_version,
             (SELECT q.name FROM surveys v JOIN question_sets q ON q.id = v.question_set WHERE v.participant_id = p.id) AS questionnaire_version
      FROM participants p LEFT JOIN profiles f ON f.participant_id = p.id

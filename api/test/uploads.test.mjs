@@ -1,11 +1,13 @@
 // Uploads, tickets, removal, withdrawal and the researcher views. Every person and file is made up.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
+import { createHmac } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { before, test } from "node:test";
 import { BlobServiceClient } from "@azure/storage-blob";
 
 const API = process.env.API;
+const pseudonym = email => "P_" + createHmac("sha256", Buffer.from(process.env.PSEUDONYM_KEY.trim(), "hex")).update(email).digest("hex");
 const psql = sql => execFileSync(`${process.env.PGBIN ?? "/opt/homebrew/opt/postgresql@16/bin"}/psql`,
   ["-tA", "-d", process.env.DATABASE_URL, "-c", sql]).toString().trim();
 const lastCode = email => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n")
@@ -151,15 +153,23 @@ test("researchers see ids, not identities, and reveals are logged", async () => 
   assert.equal(joint.partnerPids.length, 1);
   assert.equal(joint.unregisteredCount, 1);
 
-  assert.deepEqual((await call("POST", `/research/partners/${joint.sid}`, { cookie: r, body: {} })).body.emails, [OUTSIDE]);
+  assert.equal(psql("SELECT count(*) FROM partners WHERE code !~ '^P_[0-9a-f]{64}$'"), "0", "partners are kept as codes");
+  assert.equal(psql("SELECT count(*) FROM information_schema.columns WHERE table_name = 'partners' AND column_name = 'email'"), "0", "no address column");
+  assert.equal(psql(`SELECT count(*) FROM partners WHERE code = '${pseudonym(OUTSIDE)}'`), "1", "the outside partner is kept as a code");
+  assert.equal((await call("POST", `/research/partners/${joint.sid}`, { cookie: r, body: {} })).status, 404, "no way to see partner addresses");
   assert.equal((await call("POST", `/research/identity/${joint.pid}`, { cookie: r, body: {} })).body.email, A);
   assert.equal((await call("GET", `/research/submissions/${joint.sid}/text`, { cookie: r })).body.text, chat("two"));
   assert.equal((await call("GET", `/research/submissions/${joint.sid}/text`, { cookie: a })).status, 403);
   assert.ok(Object.values((await call("POST", "/research/recontact", { cookie: r, body: {} })).body.emails).includes(A));
-  assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','partner identity shown','recontact emails downloaded')"), "2");
+  assert.equal(psql("SELECT count(*) FROM audit_log WHERE action IN ('identity shown','conversation opened','recontact emails downloaded')"), "3");
+  const log = await call("GET", "/research/audit", { cookie: r });
+  assert.equal(log.status, 200);
+  assert.ok(log.body.entries.some(e => e.action === "identity shown" && e.actor === R && e.target === joint.pid));
+  assert.equal(log.body.entries.filter(e => e.target.includes("@")).length, 0, "targets never hold addresses");
+  assert.equal((await call("GET", "/research/audit", { cookie: a })).status, 403);
 });
 
-test("researchers download CSVs and files for chosen conversations, and downloads are not logged", async () => {
+test("researchers download CSVs and files for chosen conversations, and each request is logged", async () => {
   const r = await signIn(R, "researcher");
   const ids = (await call("GET", "/research/data", { cookie: r })).body.submissions.map(s => s.sid);
   const ask = (kind, list, header) => call("POST", "/research/export", { cookie: r, body: { kind, ids: list, header } });
@@ -220,7 +230,8 @@ test("researchers download CSVs and files for chosen conversations, and download
     assert.equal(text.includes("@"), false, "no email addresses");
     assert.equal(/Student [AB]/.test(text), false, "no names");
   }
-  assert.equal(psql("SELECT count(*) FROM audit_log") - before, 0, "downloads are not logged");
+  assert.match(psql("SELECT string_agg(target, ';') FROM audit_log WHERE action = 'download'"), /turns, \d+ item\(s\)/);
+  assert.ok(Number(psql("SELECT count(*) FROM audit_log")) - before >= 1, "downloads are logged");
 });
 
 test("the self-check finds nothing wrong, and notices damage", async () => {
@@ -401,7 +412,7 @@ test("withdrawing deletes everything about the student", async () => {
     "consents WHERE participant_id", "submissions WHERE participant_id"]) {
     assert.equal(psql(`SELECT count(*) FROM ${table} = ${pid}`), "0", table);
   }
-  assert.equal(psql(`SELECT count(*) FROM partners WHERE email = '${A}'`), "0");
+  assert.equal(psql(`SELECT count(*) FROM partners WHERE code = '${pseudonym(A)}'`), "0");
   // Only B's two conversations and one assignment file remain.
   assert.equal((await storedFiles()).length, 3);
   assert.equal(psql("SELECT count(*) FROM blob_deletions"), "0");

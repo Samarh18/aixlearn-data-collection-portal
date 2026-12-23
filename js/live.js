@@ -30,7 +30,7 @@ async function loadResearch(){
  participants.splice(0,participants.length,...d.data.participants);
  rounds.splice(0,rounds.length,...d.data.rounds);
  submissions=toSubmissions(d.data.submissions);
- checkLimits=c.data.limits;customLabels=c.data.custom||[];revealed={};winners=[];
+ checkLimits=c.data.limits;customLabels=c.data.custom||[];winners=[];
  render();
 }
 

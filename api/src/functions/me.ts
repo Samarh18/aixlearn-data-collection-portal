@@ -129,12 +129,12 @@ async function update(session: Session, body: Record<string, unknown>): Promise<
   return found ? readMe(session) : fail(404, "notRegistered");
 }
 
-// Withdrawal deletes everything about the person, including their address on classmates' uploads.
+// Withdrawal deletes everything about the person, including their code on classmates' uploads.
 async function withdraw({ email }: Session): Promise<HttpResponseInit> {
   const found = await transaction(async client => {
-    const { rows } = await client.query("SELECT id FROM participants WHERE email = $1 FOR UPDATE", [email]);
+    const { rows } = await client.query("SELECT id, code FROM participants WHERE email = $1 FOR UPDATE", [email]);
     if (!rows[0]) return false;
-    await client.query("DELETE FROM partners WHERE email = $1", [email]);
+    await client.query("DELETE FROM partners WHERE code = $1", [rows[0].code]);
     await client.query("DELETE FROM participants WHERE id = $1", [rows[0].id]);
     await client.query("DELETE FROM sessions WHERE email = $1 AND role = 'student'", [email]);
     await client.query("DELETE FROM sign_in_codes WHERE email = $1", [email]);

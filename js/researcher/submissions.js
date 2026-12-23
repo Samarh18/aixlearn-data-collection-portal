@@ -2,8 +2,8 @@
 
 function partnerCell(s){
  if(s.partner!=="Yes")return s.partner||"—";
- const pids=partnerPids(s),other=partnerUnreg(s),k="partner:"+s.sid;
- const hidden=!other.length?"":revealed[k]?` <span class="idshown"><span class="muted">${other.map(esc).join(", ")}</span> <button class="linkbtn" data-partner="${s.sid}">Hide</button></span>`:` · ${other.length} not registered <button class="linkbtn" data-partner="${s.sid}">Show identity</button>`;
+ const pids=partnerPids(s),other=partnerUnreg(s);
+ const hidden=other.length?` · ${other.length} not registered`:"";
  return ["Yes",...pids].join(" · ")+hidden;
 }
 const srcName=s=>({"qualtrics-feb":"Pre-portal · Feb 2026","qualtrics-july":"Pre-portal · July 2026",moodle:"Pre-portal · Moodle"})[s.source]+(s.task?" · "+s.task:"");
@@ -32,9 +32,6 @@ function subView(){
  <div id="sub-out" class="stack">${subOut()}</div></div>`;
 }
 function bindSubRows(){
- document.querySelectorAll("[data-partner]").forEach(b=>b.onclick=async e=>{e.stopPropagation();const id=b.dataset.partner,k="partner:"+id;
-  if(LIVE&&!revealed[k]){const r=await api("POST","/research/partners/"+id,{});if(!r.ok)return toast("Couldn't show these addresses.");submissions.find(s=>s.sid===id).unregistered=r.data.emails}
-  revealed[k]=!revealed[k];if(revealed[k])toast(`Partner identity shown for ${id}. Logged.`);render()});
  document.querySelectorAll("[data-pv]").forEach(tr=>tr.onclick=async()=>{const id=tr.dataset.pv;
   if(LIVE){const r=await api("GET",`/research/submissions/${id}/text`);if(!r.ok)return toast("Couldn't open this file.");submissions.find(s=>s.sid===id).text=r.data.text}
   preview=id;render();window.scrollTo({top:0})});

@@ -149,12 +149,14 @@ CREATE TABLE assignment_files (
   blob_path     text NOT NULL UNIQUE
 );
 
+-- Partners named on a joint assignment. Only the research code of the partner's address is kept (the same code
+-- participants have), never the address itself: it shows who worked with whom, and links to the partner if they register.
 CREATE TABLE partners (
   submission_id bigint NOT NULL REFERENCES submissions ON DELETE CASCADE,
-  email         text NOT NULL CHECK (email = lower(email)),
-  PRIMARY KEY (submission_id, email)
+  code          text NOT NULL CHECK (code ~ '^P_[0-9a-f]{64}$'),
+  PRIMARY KEY (submission_id, code)
 );
-CREATE INDEX ON partners (email);
+CREATE INDEX ON partners (code);
 
 CREATE TABLE sign_in_codes (
   email      text PRIMARY KEY CHECK (email = lower(email)),
