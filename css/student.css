@@ -17,8 +17,8 @@
 .lp-steps .ic{width:40px;height:40px;border-radius:12px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center}
 .lp-steps .ic svg{width:20px;height:20px}
 .lp-who{font-size:16px;max-width:34em}
-.landing h1 .prize .hl-prize{color:var(--ticket);text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:6px;text-decoration-skip-ink:none}
-.lp-buyme{margin:0;font-size:14px}.lp-buyme a{color:var(--accent);text-decoration:underline}
+.landing h1 .prize a.buyme{color:inherit;text-decoration:underline;text-decoration-style:dotted;text-underline-offset:5px}
+.landing h1 .prize a.buyme:hover{text-decoration-style:solid}
 .lp-hero .lead b.hl{color:var(--ticket);font-weight:700;text-decoration:underline;text-decoration-thickness:3px;text-underline-offset:7px;text-decoration-skip-ink:none}
 .lp-ret{align-self:stretch;background:var(--accent-soft);border-radius:10px;padding:10px 16px;font-size:14.5px}
 .lp-do{font-size:20px;margin-bottom:-12px}

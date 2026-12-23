@@ -3,13 +3,12 @@
 function landingView(){
  const icons=[USER_ICON,UP_ICON,TICKET_ICON,REPEAT_ICON];
  const lab=`<a class="lab" href="https://roll.net.technion.ac.il/" target="_blank" rel="noopener"><bdi>LALD</bdi></a>`;
- const title=esc(t("lpTitle2")),hl=esc(t("lpPrizeHl")),prize=title.includes(hl)?title.replace(hl,`<span class="hl-prize">${hl}</span>`):title;
+ const prize=esc(t("lpTitle2")).replace(/BuyMe/g,`<a class="buyme" href="https://www.buyme.co.il/" target="_blank" rel="noopener">BuyMe</a>`);
  return `<div class="landing">
  <div class="lp-ret"><span>${t("lpRet")}</span> <button class="linkbtn" data-go="signin">${t("lpRetLink")}</button></div>
  <div class="lp-hero">
   <h1><span class="q">${esc(t("lpTitle1"))}</span><span class="prize">${prize}</span></h1>
   <p class="lead">${t("lpSub")}</p>
-  <p class="lp-buyme muted">${t("lpBuyMe",{link:`<a href="https://www.buyme.co.il/" target="_blank" rel="noopener">${esc(t("lpBuyMeLink"))}</a>`})}</p>
  </div>
  <p class="lp-who muted">${t("lpWho",{lab})}</p>
  <h2 class="lp-do">${t("lpDo")}</h2>
