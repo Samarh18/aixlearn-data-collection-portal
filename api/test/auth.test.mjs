@@ -104,7 +104,7 @@ test("register, read back, edit", async () => {
 
   const noConsent = await call("POST", "/me", { cookie, body: { ...form, consentSignature: "" } });
   assert.deepEqual(noConsent.body.fields, ["consent"]);
-  const bad = await call("POST", "/me", { cookie, body: { ...form, idnum: "12", year: "Year 9", gpa: 101, facultyOther: "" } });
+  const bad = await call("POST", "/me", { cookie, body: { ...form, idnum: "12", year: "Year 9", gpa: 101, facultyOther: "x".repeat(41) } });
   assert.deepEqual(bad.body.fields.sort(), ["facultyOther", "gpa", "idnum", "year"]);
 
   const made = await call("POST", "/me", { cookie, body: form });
@@ -121,6 +121,11 @@ test("register, read back, edit", async () => {
   const edited = await call("PUT", "/me", { cookie, body: { ...form, first: "Edited", recontact: true } });
   assert.deepEqual([edited.body.profile.first, edited.body.profile.recontact], ["Edited", true]);
   assert.equal(psql("SELECT count(*) FROM consents"), "2");
+  // The edits are in the database, and "Other" without text is allowed (kept as Other, no text).
+  assert.equal(psql("SELECT first_name FROM identities"), "Edited");
+  const again = await call("PUT", "/me", { cookie, body: { ...form, facultyOther: "", gpa: 77 } });
+  assert.equal(again.status, 200);
+  assert.equal(psql("SELECT faculty || '|' || coalesce(faculty_other, '(none)') || '|' || gpa FROM profiles"), "Other|(none)|77.00");
 });
 
 test("custom questions are checked, and retired answers are kept", async () => {

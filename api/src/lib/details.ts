@@ -41,7 +41,7 @@ export function readDetails(body: Record<string, unknown>, questions: Question[]
   if (givenNo !== "") need(assignmentNo !== null, "assignmentNo");
 
   const details: Details = {
-    course, courseOther: readOther(need, course, body.courseOther, "courseOther"),
+    course, courseOther: readOther(need, course, body.courseOther, "courseOther", true),
     tool, toolOther: readOther(need, tool, body.toolOther, "toolOther"),
     purpose, moed, reason, reasonOther: readOther(need, reason, body.reasonOther, "reasonOther"),
     partner, partnerEmails, assignmentNo,

@@ -530,6 +530,7 @@ test("the general questionnaire: required before uploading, editable afterwards,
   execFileSync(process.execPath, ["scripts/add-survey.mjs"], { env: process.env });
   assert.equal(psql("SELECT count(*) FROM questions WHERE scope = 'Survey' AND type <> 'note' AND required"), "11");
   const survey = (cookie = b) => call("GET", "/me/survey", { cookie });
+  const pidOf = async cookie => Number((await call("GET", "/me", { cookie })).body.pid.slice(1));
   const put = (answers, cookie = b) => call("PUT", "/me/survey", { cookie, body: { answers } });
   const answers = {
     sv_age: "25-34", sv_gender: "Female", sv_ai_frequency: "Rarely", sv_ai_uses: ["Studying for exams", "Other"], sv_ai_uses_other: "Debugging",
@@ -550,13 +551,26 @@ test("the general questionnaire: required before uploading, editable afterwards,
   assert.deepEqual((await put({ ...answers, sv_k_wrong_info: "Maybe" })).body.fields, ["sv_k_wrong_info"], "not an option");
   assert.deepEqual((await put({ ...answers, sv_ai_tools: ["None", "Claude"] })).body.fields, ["sv_ai_tools"], "'I don't use AI' can't go with a tool");
   assert.deepEqual((await put({ ...answers, sv_ai_tools: ["Claude", "Claude"] })).body.fields, ["sv_ai_tools"], "no repeats");
-  assert.deepEqual((await put({ ...answers, sv_ai_uses_other: "" })).body.fields, ["sv_ai_uses_other"], "Other needs its text");
+  assert.deepEqual((await put({ ...answers, sv_ai_uses_other: "x".repeat(41) })).body.fields, ["sv_ai_uses_other"], "the text behind Other has a length limit");
   assert.deepEqual((await put({ ...answers, sv_ai_tools: [] })).body.fields, ["sv_ai_tools"], "several-answer questions need one");
   assert.equal((await put(answers, a)).status, 401, "withdrawn student");
 
-  const saved = await put(answers);
+  const ticketsBefore = (await call("GET", "/me", { cookie: b })).body.tickets;
+  assert.equal((await call("GET", "/me", { cookie: b })).body.surveyTicket, false);
+  // "Other" without any text is fine: it is counted as Other.
+  const saved = await put({ ...answers, sv_ai_uses_other: "" });
   assert.equal(saved.status, 200);
   assert.equal(saved.body.done, true);
+  assert.equal(saved.body.answers.sv_ai_uses_other, undefined);
+  assert.deepEqual(saved.body.answers.sv_ai_uses, ["Studying for exams", "Other"]);
+  assert.equal(psql(`SELECT answers->>'sv_ai_uses_other' IS NULL FROM surveys WHERE participant_id = ${await pidOf(b)}`), "t");
+  // finishing the questionnaire earns one ticket, once
+  const me = (await call("GET", "/me", { cookie: b })).body;
+  assert.equal(me.surveyTicket, true);
+  assert.equal(me.tickets, ticketsBefore + 1);
+  assert.equal((await put(answers)).status, 200);
+  assert.equal((await call("GET", "/me", { cookie: b })).body.tickets, ticketsBefore + 1, "editing the answers does not earn it again");
+  assert.equal(psql(`SELECT answers->>'sv_ai_uses_other' FROM surveys WHERE participant_id = ${await pidOf(b)}`), "Debugging", "an edit is saved in the database");
   assert.deepEqual((await survey()).body.answers.sv_ai_tools, ["ChatGPT", "Claude"]);
   assert.equal((await call("GET", "/me", { cookie: b })).body.survey.done, true);
   assert.equal((await upload(b, exam, chat("survey one"))).status, 201, "uploads open once it's done");
@@ -564,6 +578,7 @@ test("the general questionnaire: required before uploading, editable afterwards,
   // Editing later replaces the answers.
   assert.equal((await put({ ...answers, sv_ai_frequency: "Every day", sv_ai_tools: ["None"] })).status, 200);
   assert.equal((await survey()).body.answers.sv_ai_frequency, "Every day");
+  assert.equal(psql(`SELECT answers->>'sv_ai_frequency' FROM surveys WHERE participant_id = ${await pidOf(b)}`), "Every day", "the edit is in the database");
 
   // The researchers see it, as a column per question and no identities.
   const data = (await call("GET", "/research/data", { cookie: r })).body;

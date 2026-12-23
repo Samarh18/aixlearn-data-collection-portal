@@ -15,7 +15,7 @@ function svField(x,a){
   const multi=x.type==="multi",chosen=multi?(v||[]):[v],short=x.opts.every(o=>svLabel(o).length<=18);
   body=`<div class="svopts ${short?"short":""}" id="${id}" role="${multi?"group":"radiogroup"}" aria-labelledby="${id}-l" ${x.required?'aria-required="true"':""}>
    ${x.opts.map((o,j)=>`<label class="check"><input type="${multi?"checkbox":"radio"}" id="${id}-${j}" name="${id}" value="${esc(o.v)}" ${chosen.includes(o.v)?"checked":""}><span>${esc(svLabel(o))}</span></label>`).join("")}
-   ${x.opts.some(o=>o.v===OTHER)?`<input type="text" id="${id}-other" class="other-input" dir="auto" maxlength="40" placeholder="${esc(t("pleaseSpecify"))}" value="${esc(a[x.id+"_other"]||"")}" ${chosen.includes(OTHER)?"":"hidden"}>`:""}</div>`;
+   ${x.opts.some(o=>o.v===OTHER)?`<input type="text" id="${id}-other" class="other-input" dir="auto" maxlength="40" placeholder="${esc(t("pleaseSpecifyOpt"))}" value="${esc(a[x.id+"_other"]||"")}" ${chosen.includes(OTHER)?"":"hidden"}>`:""}</div>`;
  }else body=`<input type="${x.type==="number"?"number":"text"}" id="${id}" dir="auto" maxlength="100" value="${esc(v??"")}">`;
  return `<div class="svq">${label}${body}</div>`;
 }
@@ -42,7 +42,7 @@ function readSurveyForm(need){
    const c=[...g.querySelectorAll("input:checked")].map(i=>i.value);
    if(c.length)out[x.id]=x.type==="multi"?c:c[0];
    if(need&&x.required)need(c.length,g);
-   if(c.includes(OTHER)){const o=$("#sv-"+x.id+"-other");out[x.id+"_other"]=o.value.trim();if(need)need(o.value.trim(),o)}
+   if(c.includes(OTHER)){const o=$("#sv-"+x.id+"-other");out[x.id+"_other"]=o.value.trim()}
   }else{const val=g.value.trim();if(val!=="")out[x.id]=val;if(need&&x.required)need(val!=="",g)}});
  return out;
 }
@@ -59,7 +59,7 @@ function bindSurvey(){
   const answers=readSurveyForm((ok,el)=>{if(!ok)bad.push(el)});
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:t("mSurvey")});e.hidden=false;return}
   e.hidden=true;
-  const done=r=>{S.me.survey={answers:r,done:true};S.step="home";toast(t("surveySaved"));render();window.scrollTo({top:0})};
+  const done=r=>{S.me.survey={answers:r,done:true};S.me.surveyTicket=true;S.step="home";toast(t("surveySaved"));render();window.scrollTo({top:0})};
   if(!LIVE)return done(answers);
   busy($("#sv-save"),async()=>{
    const r=await api("PUT","/me/survey",{answers});

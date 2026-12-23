@@ -15,11 +15,12 @@ const OTHER = "Other";
 
 type Need = (ok: boolean, field: string) => void;
 
-// The typed text behind an "Other" choice (1 to 40 characters).
-export function readOther(need: Need, value: string, text: unknown, field: string): string {
+// The typed text behind an "Other" choice (up to 40 characters). It is optional unless `required`: a student who
+// picks "Other" and types nothing is counted as "Other".
+export function readOther(need: Need, value: string, text: unknown, field: string, required = false): string {
   if (value !== OTHER) return "";
   const typed = str(text);
-  need(typed.length >= 1 && typed.length <= 40, field);
+  need(typed.length <= 40 && (!required || typed.length >= 1), field);
   return typed;
 }
 

@@ -38,8 +38,8 @@ function bindRegister(){
  $("#rg-save").onclick=()=>{const g=id=>$(id).value.trim();const e=$("#rg-err");
   const miss=[],bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(g("#rg-first"),$("#rg-first"),t("first"));need(g("#rg-last"),$("#rg-last"),t("last"));need(/^\d{9}$/.test(g("#rg-id")),$("#rg-id"),t("mId"));
-  need(g("#rg-year"),$("#rg-year"),t("mYear"));need(!otherMissing("rg-year"),$("#rg-year-other"),t("mOther"));
-  need(g("#rg-fac"),$("#rg-fac"),t("mFaculty"));need(!otherMissing("rg-fac"),$("#rg-fac-other"),t("mOther"));
+  need(g("#rg-year"),$("#rg-year"),t("mYear"));
+  need(g("#rg-fac"),$("#rg-fac"),t("mFaculty"));
   const gp=g("#rg-gpa");need(gp!==""&&+gp>=0&&+gp<=100,$("#rg-gpa"),t("mGpa"));need(g("#rg-prev"),$("#rg-prev"),t("mPrev"));
   const cust=readCustom("Profile",need);
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}

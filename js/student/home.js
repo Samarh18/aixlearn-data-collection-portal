@@ -80,7 +80,7 @@ function homeView(){
     <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
     <div class="tk-body"><span class="tk-eye">${t("haveNow")}</span><span class="tk-count">${esc(tp(n))}</span><span class="tk-sub">${t("tkSub")}</span></div>
    </div>
-   <details class="howto"><summary>${t("tkHow")}</summary><p>${t("howTickets")}</p></details>
+   <details class="howto"><summary>${t("tkHow")}</summary><ul class="tkpts">${T[lang].howTicketPts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
   </section>
    ${LR&&LR.ok?`<div class="panel stack">
     <div class="result ok" role="status"><b>${t("fileAccepted")}</b>${esc(t("acceptedMsg",{t:LR.turns,tp:tp(LR.tickets),x:LR.pdf?t("pdfEarned"):""}))}</div>
@@ -163,14 +163,14 @@ function bindUploadForm(){
   save();const d=S.uploadDraft;const miss=[];const ex=d.purpose==="Exam prep";
   const bad=[];const need=(ok,el,msg)=>{if(!ok){bad.push(el);if(!miss.includes(msg))miss.push(msg)}};
   need(d.course,$("#up-course"),t("mCourse"));need(d.course!==OTHER||d.courseOther,$("#up-course-other"),t("mOther"));
-  need(d.tool,$("#up-tool"),t("mTool"));need(!otherMissing("up-tool"),$("#up-tool-other"),t("mOther"));
-  need(d.purpose,$("#up-purpose"),t("mPurpose"));need(!otherMissing("up-purpose"),$("#up-purpose-other"),t("mOther"));
+  need(d.tool,$("#up-tool"),t("mTool"));
+  need(d.purpose,$("#up-purpose"),t("mPurpose"));
   if(d.purpose==="Assignment"){need(d.partner,$("#up-partner"),t("mPartner"));
    if(d.partner==="Yes"){const me=S.me.email.toLowerCase();document.querySelectorAll(".partner-email").forEach((el,i)=>{const v=d.partnerEmails[i];
     need(v!==me,el,t("mPartnerSelf"));if(v!==me)need(isTechnion(v),el,t("mPartnerEmail"));need(!v||d.partnerEmails.indexOf(v)===i,el,t("mPartnerDup"))})}}
   if(d.purpose==="Assignment"&&d.asgn===OTHER)need(d.assignmentNo!==null,$("#up-asgn-other"),t("mAsgn"));
   if(ex)need(d.moed,$("#up-moed"),t("mMoed"));
-  if(d.moed==="Moed B"){need(d.reason,$("#up-reason"),t("mReason"));need(!otherMissing("up-reason"),$("#up-reason-other"),t("mOther"))}
+  if(d.moed==="Moed B"){need(d.reason,$("#up-reason"),t("mReason"))}
   const cust=readCustom("Each upload",need);d.custom=cust;
   need(pendingFile,$(".filesec .filepick"),t("mFile"));
   if(bad.length){flag(bad);e.textContent=t("stillNeeded",{x:listJoin(miss)});e.hidden=false;return}

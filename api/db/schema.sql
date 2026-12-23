@@ -240,18 +240,6 @@ CREATE TRIGGER submissions_blob AFTER DELETE ON submissions
 CREATE TRIGGER assignment_files_blob AFTER DELETE ON assignment_files
   FOR EACH ROW EXECUTE FUNCTION queue_blob_deletion();
 
--- Tickets are always calculated: one per conversation + one per different assignment file per student.
-CREATE VIEW participant_tickets AS
-SELECT p.id AS participant_id,
-       (count(s.id) + count(DISTINCT coalesce(a.text_sha256, a.sha256))
-         -- agreeing to share the grades (the latest consent) earns one more; people from earlier waves never saw the offer
-         + CASE WHEN p.legacy_source IS NULL AND coalesce((SELECT c.grades FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1), false)
-                THEN 1 ELSE 0 END)::integer AS tickets
-FROM participants p
-LEFT JOIN submissions s ON s.participant_id = p.id AND s.source = 'portal'   -- earlier-wave files earn no tickets
-LEFT JOIN assignment_files a ON a.submission_id = s.id
-GROUP BY p.id;
-
 -- One row per self-check run: every stored file is read again and compared with what was saved at upload.
 CREATE TABLE health_checks (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -271,5 +259,21 @@ CREATE TABLE surveys (
   participant_id bigint PRIMARY KEY REFERENCES participants ON DELETE CASCADE,
   answers        jsonb NOT NULL DEFAULT '{}',
   question_set   integer REFERENCES question_sets,   -- the version of the questionnaire the answers were given under
-  updated_at     timestamptz NOT NULL DEFAULT now()
+  updated_at     timestamptz NOT NULL DEFAULT now(),
+  completed_at   timestamptz                          -- the first time every required question was answered: earns one ticket, kept for good
 );
+
+-- Tickets are always calculated: one per conversation + one per different assignment file per student.
+CREATE VIEW participant_tickets AS
+SELECT p.id AS participant_id,
+       (count(s.id) + count(DISTINCT coalesce(a.text_sha256, a.sha256))
+         -- agreeing to share the grades (the latest consent) earns one more; people from earlier waves never saw the offer
+         + CASE WHEN p.legacy_source IS NULL AND coalesce((SELECT c.grades FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1), false)
+                THEN 1 ELSE 0 END
+         -- finishing the general questionnaire earns one more
+         + CASE WHEN p.legacy_source IS NULL AND EXISTS (SELECT 1 FROM surveys v WHERE v.participant_id = p.id AND v.completed_at IS NOT NULL)
+                THEN 1 ELSE 0 END)::integer AS tickets
+FROM participants p
+LEFT JOIN submissions s ON s.participant_id = p.id AND s.source = 'portal'   -- earlier-wave files earn no tickets
+LEFT JOIN assignment_files a ON a.submission_id = s.id
+GROUP BY p.id;

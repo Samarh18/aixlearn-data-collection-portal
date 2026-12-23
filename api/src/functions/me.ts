@@ -25,7 +25,8 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
     `SELECT p.id, i.first_name, i.last_name, i.id_number_enc, i.backup_email, f.*,
             (SELECT recontact FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1) AS recontact,
             (SELECT grades FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1) AS grades,
-            p.remind_uploads AS remind, t.tickets, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey
+            p.remind_uploads AS remind, t.tickets, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
+            EXISTS (SELECT 1 FROM surveys v WHERE v.participant_id = p.id AND v.completed_at IS NOT NULL) AS survey_ticket
      FROM participants p
      JOIN identities i ON i.participant_id = p.id
      JOIN profiles f ON f.participant_id = p.id
@@ -42,7 +43,7 @@ async function readMe({ email, role }: Session): Promise<HttpResponseInit> {
   };
   const answers = r.survey ?? {};
   const survey = { answers, done: surveyDone(answers, await loadQuestions()) };
-  return { jsonBody: { email, role, pid: `P${r.id}`, tickets: r.tickets, consentGrades: r.grades === true, profile, survey } };
+  return { jsonBody: { email, role, pid: `P${r.id}`, tickets: r.tickets, consentGrades: r.grades === true, surveyTicket: r.survey_ticket === true, profile, survey } };
 }
 
 async function register(session: Session, body: Record<string, unknown>): Promise<HttpResponseInit> {

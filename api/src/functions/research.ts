@@ -15,6 +15,7 @@ researcherRoute("research-data", "research/data", ["GET"], async () => {
             coalesce(f.year_other, '') AS "yearOther", f.gpa::float AS gpa, f.previous_participation AS prev, f.custom,
             p.joined_round AS joined, (SELECT answers FROM surveys v WHERE v.participant_id = p.id) AS survey,
             c.grades AS "consentGrades", c.recontact, false AS withdrawn,
+            EXISTS (SELECT 1 FROM surveys v WHERE v.participant_id = p.id AND v.completed_at IS NOT NULL) AS "surveyTicket",
             p.legacy_source AS "legacySource"
      FROM participants p
      LEFT JOIN profiles f ON f.participant_id = p.id

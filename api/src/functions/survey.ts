@@ -30,11 +30,13 @@ app.http("survey", {
       const before = await stored();
       const kept = Object.fromEntries(Object.entries(before).filter(([key]) => retired.includes(key)));
       const all = { ...kept, ...answers };
+      const done = surveyDone(all, questions);
       await db().query(
-        `INSERT INTO surveys (participant_id, answers, question_set) VALUES ($1, $2, (SELECT id FROM question_sets WHERE scope = 'Survey' AND status = 'live'))
-         ON CONFLICT (participant_id) DO UPDATE SET answers = $2, question_set = EXCLUDED.question_set, updated_at = now()`,
-        [person.id, JSON.stringify(all)]);
-      return { jsonBody: { answers: all, done: surveyDone(all, questions) } };
+        `INSERT INTO surveys (participant_id, answers, question_set, completed_at) VALUES ($1, $2, (SELECT id FROM question_sets WHERE scope = 'Survey' AND status = 'live'), CASE WHEN $3 THEN now() END)
+         ON CONFLICT (participant_id) DO UPDATE SET answers = $2, question_set = EXCLUDED.question_set, updated_at = now(),
+           completed_at = CASE WHEN $3 THEN coalesce(surveys.completed_at, now()) ELSE surveys.completed_at END`,
+        [person.id, JSON.stringify(all), done]);
+      return { jsonBody: { answers: all, done, surveyTicket: done || (await db().query("SELECT 1 FROM surveys WHERE participant_id = $1 AND completed_at IS NOT NULL", [person.id])).rowCount === 1 } };
     }
     const answers = await stored();
     return { jsonBody: { answers, done: surveyDone(answers, questions) } };

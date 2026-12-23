@@ -18,7 +18,7 @@ function bindCoursePicker(){
  const open=()=>{const q=inp.dataset.value?"":inp.value.trim().toLowerCase();
   const hits=courseHits(q);
   const li=(v,label,cls="")=>`<li role="option" id="co-${v}" data-v="${v}" class="${cls}" aria-selected="false"><bdi>${esc(label)}</bdi></li>`;
-  list.innerHTML=li(OTHER,t("courseOtherOpt"),"pinned")+hits.slice(0,COURSE_MAX).map(c=>li(c.num,courseText(c.num))).join("")+(hits.length||!q?"":`<li class="none" role="presentation">${esc(t("courseNone"))}</li>`);
+  list.innerHTML=li(OTHER,t("courseOtherOpt"),"pinned")+hits.slice(0,COURSE_MAX).map(c=>li(c.num,courseText(c.num))).join("")+(hits.length?"":q?`<li class="none" role="presentation">${esc(t("courseNone"))}</li>`:`<li class="none" role="presentation">${esc(t("courseSearch"))}</li>`);
   list.hidden=false;inp.setAttribute("aria-expanded","true");active=-1};
  const pick=v=>{inp.dataset.value=v;inp.value=courseText(v);inp.classList.remove("invalid");other.hidden=v!==OTHER;close();if(v===OTHER)other.focus()};
  inp.onfocus=inp.onclick=()=>{open();inp.select()};

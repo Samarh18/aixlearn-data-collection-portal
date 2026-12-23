@@ -45,4 +45,6 @@ header.site .wrap{display:flex;align-items:center;justify-content:space-between;
  .stnav{flex-direction:row;flex-wrap:wrap}
  .stnav .primary{flex:1 1 100%;margin-bottom:0}
  .stnav .out{margin-top:0}
+ /* the other pages share one row of equal tiles, icon above the label */
+ .stnav button:not(.primary){flex:1 1 0;min-width:0;flex-direction:column;justify-content:center;gap:4px;font-size:13px;padding:10px 6px;text-align:center;line-height:1.25}
 }
