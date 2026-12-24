@@ -233,6 +233,14 @@ test("agreeing to share the grades earns one ticket, and declining does not", as
   assert.equal(made.body.tickets, 1);
   const again = (await call("GET", "/me", { cookie })).body;
   assert.deepEqual([again.tickets, again.consentGrades], [1, true]);
+  // Changing it later from the profile adds a consent record and moves the ticket; leaving it out changes nothing.
+  const off = await call("PUT", "/me", { cookie, body: { ...form, consentGrades: false } });
+  assert.deepEqual([off.body.tickets, off.body.consentGrades], [0, false]);
+  const kept = await call("PUT", "/me", { cookie, body: { ...form } });
+  assert.deepEqual([kept.body.tickets, kept.body.consentGrades], [0, false]);
+  const on = await call("PUT", "/me", { cookie, body: { ...form, consentGrades: true } });
+  assert.deepEqual([on.body.tickets, on.body.consentGrades], [1, true]);
+  assert.equal(psql(`SELECT count(*) FROM consents c JOIN participants p ON p.id = c.participant_id WHERE p.email = '${C}'`).trim(), "3");
   psql(`DELETE FROM participants WHERE email = '${C}'`);
   const declined = await call("POST", "/me", { cookie: await signIn(C), body: { ...form, consentGrades: false } });
   assert.deepEqual([declined.body.tickets, (await call("GET", "/me", { cookie: await signIn(C) })).body.consentGrades], [0, false]);

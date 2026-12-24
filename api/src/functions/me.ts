@@ -117,13 +117,14 @@ async function update(session: Session, body: Record<string, unknown>): Promise<
        WHERE participant_id=$1`,
       [id, p.year, p.yearOther || null, p.faculty, p.facultyOther || null, p.gpa, p.prev, { ...kept, ...p.custom }],
     );
-    // A change of mind about recontact is a new consent record, so the history stays.
+    // A change of mind about recontact or sharing the grades is a new consent record, so the history stays.
+    const grades = typeof body.consentGrades === "boolean" ? body.consentGrades : null;
     await client.query(
       `INSERT INTO consents (participant_id, version, language, participate, grades, recontact)
-       SELECT participant_id, version, language, participate, grades, $2 FROM consents
-       WHERE participant_id = $1 AND recontact <> $2
+       SELECT participant_id, version, language, participate, coalesce($3::boolean, grades), $2 FROM consents
+       WHERE participant_id = $1 AND (recontact <> $2 OR ($3::boolean IS NOT NULL AND grades <> $3::boolean))
          AND id = (SELECT max(id) FROM consents WHERE participant_id = $1)`,
-      [id, p.recontact],
+      [id, p.recontact, grades],
     );
     return true;
   });
