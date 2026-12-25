@@ -110,5 +110,5 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .tki{display:inline-flex;vertical-align:middle;margin-inline:6px 2px;color:var(--ticket)}
 .tki svg{width:17px;height:17px}
 .lgsep{display:inline-block;width:18px}
-.reqnote .tki,.reqhint .tki{margin-inline:0 4px}
+.reqnote .tki{margin-inline:0 4px}
 #tip{position:fixed;z-index:60;max-width:240px;padding:8px 12px;border-radius:8px;background:var(--ink,#10302b);color:#fff;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}

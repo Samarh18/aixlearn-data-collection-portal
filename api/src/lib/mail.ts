@@ -96,36 +96,46 @@ let client: EmailClient | undefined;
 
 // The weekly reminder to upload, in the language the student registered in. Plain, with no images. The address of
 // the site is added as plain text when SITE_URL is set.
-const REMINDER: Record<Language, { subject: string; lines: string[]; stop: string; link: string }> = {
+const TEAM_EMAIL = "aixlearn.research@gmail.com";
+const REMINDER: Record<Language, { subject: string; lines: string[]; stop: string; link: string; sign: string; contact: string }> = {
   he: {
-    subject: "‏תזכורת להעלאת שיחה ל־AIxLearn‏",
-    lines: ["לא העליתם שיחה עם כלי בינה מלאכותית (AI) בשבוע האחרון.",
+    subject: "\u200Fתזכורת קטנה מצוות AIxLearn\u200F",
+    lines: ["היי! כאן צוות AIxLearn מהטכניון.",
+      "שמנו לב שבשבוע האחרון לא העליתם שיחה עם כלי בינה מלאכותית (AI), ונשמח מאוד לשיחה חדשה מכם!",
       "כל קובץ שמתקבל מוסיף כרטיס להגרלת שוברי BuyMe, ובשיחה על מטלה, העלאת קובץ המטלה ב־PDF מוסיפה כרטיס נוסף."],
     stop: "אפשר להפסיק לקבל תזכורות בכל עת בדף הפרופיל.", link: "כניסה לאתר",
+    sign: "תודה שאתם חלק מהמחקר, זה עוזר לנו מאוד!\nצוות AIxLearn",
+    contact: "שאלות או בעיה? אפשר לכתוב לנו:",
   },
   ar: {
-    subject: "تذكير بتحميل محادثة إلى AIxLearn",
-    lines: ["لم تحمّل محادثة مع أداة ذكاء اصطناعي (AI) خلال الأسبوع الأخير.",
+    subject: "تذكير صغير من فريق AIxLearn",
+    lines: ["مرحبًا! نحن فريق AIxLearn من التخنيون.",
+      "لاحظنا أنك لم تحمّل محادثة مع أداة ذكاء اصطناعي (AI) خلال الأسبوع الأخير، وسنكون سعداء جدًا بمحادثة جديدة منك!",
       "كل ملف مقبول يضيف تذكرة إلى سحب قسائم BuyMe، وفي محادثة حول مهمة يضيف تحميل ملف المهمة بصيغة PDF تذكرة أخرى."],
     stop: "يمكنك إيقاف التذكيرات في أي وقت من صفحة الملف الشخصي.", link: "الدخول إلى الموقع",
+    sign: "شكرًا لأنك جزء من البحث، فهذا يساعدنا كثيرًا!\nفريق AIxLearn",
+    contact: "أي سؤال أو مشكلة؟ يمكنك مراسلتنا:",
   },
   en: {
-    subject: "Reminder to upload a conversation to AIxLearn",
-    lines: ["You haven't uploaded a conversation with an AI tool in the past week.",
+    subject: "A friendly reminder from the AIxLearn team",
+    lines: ["Hi there! This is the AIxLearn team from the Technion.",
+      "We noticed you haven't uploaded a conversation with an AI tool in the past week, and we'd love to see a new one from you!",
       "Each accepted file adds a ticket to the BuyMe voucher draw, and for a conversation about an assignment, uploading the assignment PDF adds one more."],
     stop: "You can stop these reminders at any time on your profile page.", link: "Sign in",
+    sign: "Thank you for being part of the research, it helps us a lot!\nThe AIxLearn team",
+    contact: "Questions or trouble? Write to us:",
   },
 };
 
 export function reminderMail(language: Language, siteUrl = process.env.SITE_URL ?? "") {
   const w = REMINDER[language], rtl = language !== "en", dir = rtl ? "rtl" : "ltr", align = rtl ? "right" : "left";
   const url = siteUrl.startsWith("https://") ? siteUrl : "";
-  const body = [...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.stop].join("\n\n");
+  const body = [...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.sign, `${w.contact} ${TEAM_EMAIL}`, w.stop].join("\n\n");
   const font = "-apple-system,'Segoe UI',Roboto,Arial,'Noto Sans Hebrew','Noto Sans Arabic',sans-serif";
   const para = (s: string, extra = "") => `<p dir="${dir}" style="margin:0 0 14px;font-size:15px;line-height:1.6;text-align:${align};${extra}">${s}</p>`;
   const html = `<!DOCTYPE html><html lang="${language}" dir="${dir}"><head><meta charset="utf-8"><title>${w.subject}</title></head>
 <body style="margin:0;padding:24px 12px;background:#f3f6f5;font-family:${font};color:#10302b;"><div dir="${dir}" style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #d6dfdc;border-radius:12px;padding:24px 28px;">
-${w.lines.map(l => para(l)).join("")}${url ? para(`<a href="${url}" style="color:#0b6b5c;">${w.link}</a>`) : ""}${para(w.stop, "font-size:13px;color:#5a6a66;")}</div></body></html>`;
+${w.lines.map(l => para(l)).join("")}${url ? para(`<a href="${url}" style="color:#0b6b5c;">${w.link}</a>`) : ""}${para(w.sign.split("\n").join("<br>"))}${para(`${w.contact} <a href="mailto:${TEAM_EMAIL}" style="color:#0b6b5c;">${TEAM_EMAIL}</a>`)}${para(w.stop, "font-size:13px;color:#5a6a66;")}</div></body></html>`;
   return { subject: w.subject, body, html };
 }
 

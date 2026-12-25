@@ -2,7 +2,7 @@
 
 const mk=r=>esc(r).replace("{u}",'<code dir="ltr">User:</code>').replace("{a}",'<code dir="ltr">AI:</code>');
 const fileSection=()=>`<section class="filesec">
- <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}</h3><p class="muted">${t("fileIntro")}</p></div></div>
+ <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}${ticketMark()}</h3><p class="muted">${t("fileIntro")}</p></div></div>
  <div class="must"><span class="tag">${t("reqTag")}</span><p>${mk(T[lang].reqs[1])}</p><pre dir="ltr">${esc(t("reqSample"))}</pre><p class="warn">${t("reqNoMarkers")}</p></div>
  <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}<li>${CHECK_ICON}<span>${esc(t("reqTurns",turnLimits()))}</span></li></ul>
  <label class="filepick"><input type="file" id="up-file" accept=".txt,text/plain"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-fname" class="muted">${esc(pendingFile?pendingFile.name:t("noFileChosen"))}</span></label>
@@ -29,7 +29,7 @@ function bindPartners(){
  sync();
 }
 const pdfSection=show=>`<section class="pdfsec" id="up-pdf-wrap" ${show?"":"hidden"}>
- <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("pdfLabel")} <span class="muted">${t("opt")}</span></h3><p>${t("pdfIntro")}</p></div></div>
+ <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("pdfLabel")} <span class="muted">${t("opt")}</span>${ticketMark()}</h3><p>${t("pdfIntro")}</p></div></div>
  <span class="ticket big">${TICKET_ICON}<span>${esc(t("pdfBadge"))}</span></span>
  <label class="filepick"><input type="file" id="up-pdf"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-pdfname" class="muted">${esc(pendingPdf?pendingPdf.name:t("noFileChosen"))}</span></label>
  <div class="row" id="up-pdf-state" hidden><span class="muted" id="up-pdf-counted">${esc(t("pdfCounted"))}</span><button type="button" class="linkbtn" id="up-pdf-remove">${esc(t("partnerRemove"))}</button></div>
@@ -101,7 +101,6 @@ function homeView(){
     <div id="up-err" class="result err" role="alert" hidden></div>
     ${LR?`<div class="result err" role="alert"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}${rejectHelpHtml()}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
-    <p class="muted reqhint">${legendHtml()}</p>
    </div>`}
   <div class="panel stack">
    <h3>${t("mySubs")}</h3>

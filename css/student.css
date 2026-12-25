@@ -90,7 +90,6 @@
 .tkstrip .howto[open] summary{border-bottom:0}
 .howto p{margin:0;padding:12px;font-size:13.5px;color:var(--muted)}
 .tkstrip .howto p{padding:4px 14px 6px;border-inline-start:2px solid var(--accent);margin:4px 4px 0}
-.reqhint{font-size:13px}
 @media (max-width:760px){.tk-icon{width:68px}.tk-icon svg{width:28px;height:28px}.tk-body{padding:14px 16px}.tk-count{font-size:26px}}
 
 /* upload: the marker requirement and the recommended prompt stand out from the rest */
