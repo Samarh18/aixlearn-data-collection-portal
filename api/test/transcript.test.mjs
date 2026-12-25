@@ -36,6 +36,13 @@ test("minimum turns: 2 from the student and 1 from the model, adjustable", () =>
   assert.equal(check(chat("User", "AI"), { minStudent: 3, minModel: 1 }).reason, "turns");
 });
 
+test("markers in the middle of a line get their own message", () => {
+  const r = check("Pplm lam kmwe AI:ksnfnew user: snkfnkf chatGPT:nrrjkn me: klelieli");
+  assert.equal(r.reason, "markersInline");
+  assert.equal(check("User: hi\nAI: hello\nUser: more\nAI: ok").reason, null);
+  assert.equal(check("I asked about Bayes and it explained.").reason, "markers");
+});
+
 test("files without speaker markers", () => {
   assert.equal(check("Topic: Bayes\nDate: today\nsome notes").reason, "markers");
   assert.equal(check("I asked about Bayes and it explained.").reason, "markers");

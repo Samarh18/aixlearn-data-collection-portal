@@ -1,6 +1,6 @@
 import { app, InvocationContext } from "@azure/functions";
 import { db } from "../db";
-import { Language, sendReminder } from "../lib/mail";
+import { sendReminder } from "../lib/mail";
 import { shortCodeMap } from "../lib/records";
 import { audit, researcherRoute } from "../lib/researcher";
 
@@ -16,13 +16,11 @@ const due = `FROM participants p
 
 export async function sendReminders(context: Logger): Promise<{ sent: number; failed: number }> {
   const { rows } = await db().query(
-    `SELECT p.id, p.email,
-            coalesce((SELECT c.language FROM consents c WHERE c.participant_id = p.id ORDER BY c.id DESC LIMIT 1), 'he') AS language
-     ${due} ORDER BY p.id`);
+    `SELECT p.id, p.email ${due} ORDER BY p.id`);
   let sent = 0, failed = 0;
   for (const r of rows) {
     try {
-      await sendReminder(r.email, (["he", "ar", "en"].includes(r.language) ? r.language : "he") as Language, context);
+      await sendReminder(r.email, context);
       await db().query("UPDATE participants SET reminded_at = now() WHERE id = $1", [r.id]);
       sent++;
     } catch (error) {

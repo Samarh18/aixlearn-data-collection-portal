@@ -94,56 +94,60 @@ export async function sendCode(email: string, code: string, _language: Language,
 
 let client: EmailClient | undefined;
 
-// The weekly reminder to upload, in the language the student registered in. Plain, with no images. The address of
+// The weekly reminder to upload. Hebrew only. Plain, with no images. The address of
 // the site is added as plain text when SITE_URL is set.
 const TEAM_EMAIL = "aixlearn.research@gmail.com";
-const REMINDER: Record<Language, { subject: string; lines: string[]; stop: string; link: string; sign: string; contact: string }> = {
-  he: {
-    subject: "\u200Fתזכורת קטנה מצוות AIxLearn\u200F",
-    lines: ["היי! כאן צוות AIxLearn מהטכניון.",
+type ReminderWords = { subject: string; hi: string; lines: string[]; link: string; sign: string; contact: string; stop: string };
+const REMINDER: ReminderWords = {
+    subject: "\u200Fתזכורת מצוות AIxLearn\u200F",
+    hi: "היי!",
+    lines: ["כאן צוות AIxLearn מהטכניון.",
       "שמנו לב שבשבוע האחרון לא העליתם שיחה עם כלי בינה מלאכותית (AI), ונשמח מאוד לשיחה חדשה מכם!",
-      "כל קובץ שמתקבל מוסיף כרטיס להגרלת שוברי BuyMe, ובשיחה על מטלה, העלאת קובץ המטלה ב־PDF מוסיפה כרטיס נוסף."],
-    stop: "אפשר להפסיק לקבל תזכורות בכל עת בדף הפרופיל.", link: "כניסה לאתר",
+      "להזכיר: כל קובץ שמתקבל מוסיף כרטיס להגרלת שוברי BuyMe."],
+    link: "כניסה לאתר",
     sign: "תודה שאתם חלק מהמחקר, זה עוזר לנו מאוד!\nצוות AIxLearn",
     contact: "שאלות או בעיה? אפשר לכתוב לנו:",
-  },
-  ar: {
-    subject: "تذكير صغير من فريق AIxLearn",
-    lines: ["مرحبًا! نحن فريق AIxLearn من التخنيون.",
-      "لاحظنا أنك لم تحمّل محادثة مع أداة ذكاء اصطناعي (AI) خلال الأسبوع الأخير، وسنكون سعداء جدًا بمحادثة جديدة منك!",
-      "كل ملف مقبول يضيف تذكرة إلى سحب قسائم BuyMe، وفي محادثة حول مهمة يضيف تحميل ملف المهمة بصيغة PDF تذكرة أخرى."],
-    stop: "يمكنك إيقاف التذكيرات في أي وقت من صفحة الملف الشخصي.", link: "الدخول إلى الموقع",
-    sign: "شكرًا لأنك جزء من البحث، فهذا يساعدنا كثيرًا!\nفريق AIxLearn",
-    contact: "أي سؤال أو مشكلة؟ يمكنك مراسلتنا:",
-  },
-  en: {
-    subject: "A friendly reminder from the AIxLearn team",
-    lines: ["Hi there! This is the AIxLearn team from the Technion.",
-      "We noticed you haven't uploaded a conversation with an AI tool in the past week, and we'd love to see a new one from you!",
-      "Each accepted file adds a ticket to the BuyMe voucher draw, and for a conversation about an assignment, uploading the assignment PDF adds one more."],
-    stop: "You can stop these reminders at any time on your profile page.", link: "Sign in",
-    sign: "Thank you for being part of the research, it helps us a lot!\nThe AIxLearn team",
-    contact: "Questions or trouble? Write to us:",
-  },
+    stop: "אפשר להפסיק לקבל תזכורות בכל עת בדף הפרופיל.",
 };
 
-export function reminderMail(language: Language, siteUrl = process.env.SITE_URL ?? "") {
-  const w = REMINDER[language], rtl = language !== "en", dir = rtl ? "rtl" : "ltr", align = rtl ? "right" : "left";
+export function reminderMail(siteUrl = process.env.SITE_URL ?? "") {
+  const w = REMINDER, language = "he", dir = "rtl", align = "right";
   const url = siteUrl.startsWith("https://") ? siteUrl : "";
-  const body = [...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.sign, `${w.contact} ${TEAM_EMAIL}`, w.stop].join("\n\n");
+  const body = [w.hi, ...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.sign, `${w.contact} ${TEAM_EMAIL}`, w.stop].join("\n\n");
   const font = "-apple-system,'Segoe UI',Roboto,Arial,'Noto Sans Hebrew','Noto Sans Arabic',sans-serif";
   const para = (s: string, extra = "") => `<p dir="${dir}" style="margin:0 0 14px;font-size:15px;line-height:1.6;text-align:${align};${extra}">${s}</p>`;
-  const html = `<!DOCTYPE html><html lang="${language}" dir="${dir}"><head><meta charset="utf-8"><title>${w.subject}</title></head>
-<body style="margin:0;padding:24px 12px;background:#f3f6f5;font-family:${font};color:#10302b;"><div dir="${dir}" style="max-width:480px;margin:0 auto;background:#fff;border:1px solid #d6dfdc;border-radius:12px;padding:24px 28px;">
-${w.lines.map(l => para(l)).join("")}${url ? para(`<a href="${url}" style="color:#0b6b5c;">${w.link}</a>`) : ""}${para(w.sign.split("\n").join("<br>"))}${para(`${w.contact} <a href="mailto:${TEAM_EMAIL}" style="color:#0b6b5c;">${TEAM_EMAIL}</a>`)}${para(w.stop, "font-size:13px;color:#5a6a66;")}</div></body></html>`;
+  const [intro, noticed, tickets] = w.lines;
+  const html = `<!DOCTYPE html>
+<html lang="${language}" dir="${dir}">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="color-scheme" content="light"><title>${w.subject}</title></head>
+<body style="margin:0;padding:0;background:#f3f6f5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f3f6f5;"><tr><td align="center" style="padding:24px 12px;">
+ <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#ffffff;border:1px solid #d6dfdc;border-radius:12px;overflow:hidden;font-family:${font};color:#142321;">
+  <tr><td dir="${dir}" style="background:#10302b;padding:20px 28px;font-size:22px;font-weight:700;letter-spacing:-0.01em;color:#ffffff;text-align:${align};"><span dir="ltr" style="unicode-bidi:isolate;">AI<span style="color:#5cc4b1;">x</span>Learn</span></td></tr>
+  <tr><td dir="${dir}" style="padding:28px 28px 8px;text-align:${align};">
+   <p dir="${dir}" style="margin:0 0 4px;font-size:22px;font-weight:700;line-height:1.3;text-align:${align};">${w.hi}</p>
+   ${para(intro, "color:#5a6a66;")}${para(noticed)}
+   <table role="presentation" dir="${dir}" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px;"><tr><td dir="${dir}" style="background:#fcefd8;border:1px solid #f0d9a8;border-radius:10px;padding:12px 16px;font-size:15px;line-height:1.55;color:#7a4a00;text-align:${align};">${tickets}</td></tr></table>
+  </td></tr>
+  ${url ? `<tr><td align="center" style="padding:0 28px 8px;"><a href="${url}" style="display:inline-block;background:#0d6b5f;color:#ffffff;text-decoration:none;font-size:16px;font-weight:600;padding:13px 32px;border-radius:10px;">${w.link}</a></td></tr>` : ""}
+  <tr><td dir="${dir}" style="padding:20px 28px 8px;text-align:${align};">
+   ${para(w.sign.split("\n").join("<br>"), "font-weight:600;")}
+  </td></tr>
+  <tr><td dir="${dir}" style="padding:4px 28px 24px;text-align:${align};border-top:1px solid #e3ebe8;">
+   <p dir="${dir}" style="margin:16px 0 8px;font-size:14px;line-height:1.6;color:#5a6a66;text-align:${align};">${w.contact} <a href="mailto:${TEAM_EMAIL}" style="color:#0b6b5c;">${TEAM_EMAIL}</a></p>
+   <p dir="${dir}" style="margin:0;font-size:13px;line-height:1.6;color:#7b8985;text-align:${align};">${w.stop}</p>
+  </td></tr>
+ </table>
+</td></tr></table>
+</body></html>`;
   return { subject: w.subject, body, html };
 }
 
-export async function sendReminder(email: string, language: Language, context: Pick<InvocationContext, "log">): Promise<void> {
-  const mail = reminderMail(language);
+export async function sendReminder(email: string, context: Pick<InvocationContext, "log">): Promise<void> {
+  const mail = reminderMail();
   if (process.env.MAIL_MODE === "local" && !process.env.WEBSITE_SITE_NAME) {
     context.log(`LOCAL MAIL to ${email}: ${mail.subject}\n${mail.body}`);
-    if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, reminder: true, language, text: mail.body }) + "\n");
+    if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, reminder: true, text: mail.body }) + "\n");
     return;
   }
   const { MAIL_CONNECTION, MAIL_SENDER } = process.env;

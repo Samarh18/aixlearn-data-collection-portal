@@ -230,6 +230,8 @@ function parseTranscript(text, labels = exports.LABELS) {
         warnings.push(`${empty} empty turn(s)`);
     return { format, turns, delimiters, warnings };
 }
+// "User:" or "AI:" somewhere inside a line: the student used our markers, but not at the start of a line.
+const INLINE_MARKER = /(?:^|[^\p{L}\p{N}])(?:user|ai)\s*[:：]/iu;
 function checkText(text, problem = null, limits = exports.DEFAULT_LIMITS, labels = exports.LABELS) {
     const parsed = parseTranscript(text, labels);
     // Empty turns don't count towards the minimum.
@@ -238,7 +240,7 @@ function checkText(text, problem = null, limits = exports.DEFAULT_LIMITS, labels
     const studentTurns = filled("student"), modelTurns = filled("model");
     const reason = problem === "empty" || trim(text) === "" ? "empty"
         : problem === "encoding" ? "encoding"
-            : parsed.format === "unrecognized" ? "markers"
+            : parsed.format === "unrecognized" ? (INLINE_MARKER.test(text) ? "markersInline" : "markers")
                 : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
                     : null;
     return {

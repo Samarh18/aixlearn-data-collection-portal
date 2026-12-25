@@ -386,15 +386,14 @@ test("weekly reminders: only students who asked, who have not uploaded for a wee
   psql("UPDATE rounds SET is_open = false");
   assert.equal((await counts()).due, 0, "no open round, no reminders");
   psql("UPDATE rounds SET is_open = true");
-  psql(`UPDATE consents SET language = 'en' WHERE participant_id = ${await pid(a)}`);
   const before = mails().length;
   assert.deepEqual((await send()).body, { sent: 1, failed: 0 });
   const mail = mails().at(-1);
   assert.equal(mails().length, before + 1);
   assert.equal(mail.email, A);
-  assert.equal(mail.language, "en", "in the language they registered in");
-  assert.match(mail.text, /ticket/);
-  assert.match(mail.text, /profile page/);
+  assert.match(mail.text, /כרטיס/, "always in Hebrew");
+  assert.match(mail.text, /בדף הפרופיל/);
+  assert.match(mail.text, /aixlearn\.research@gmail\.com/, "the team address");
   assert.equal((await send()).body.sent, 0, "not twice in the same week");
   assert.equal((await counts()).due, 0);
   psql(`UPDATE participants SET reminded_at = now() - interval '8 days' WHERE id = ${await pid(a)}`);

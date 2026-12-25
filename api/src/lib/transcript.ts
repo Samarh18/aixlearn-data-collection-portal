@@ -7,7 +7,7 @@ export type Turn = [Speaker, string];
 export type Format = "A" | "B" | "unrecognized";
 export type Limits = { minStudent: number; minModel: number };
 export type Labels = { student: string[]; model: string[] };
-export type Reason = "empty" | "encoding" | "markers" | "turns";
+export type Reason = "empty" | "encoding" | "markers" | "markersInline" | "turns";
 
 export const DEFAULT_LIMITS: Limits = { minStudent: 2, minModel: 1 };
 
@@ -223,6 +223,9 @@ export type Result = Parsed & {
   studentTurns: number; modelTurns: number; studentWords: number; modelWords: number;
 };
 
+// "User:" or "AI:" somewhere inside a line: the student used our markers, but not at the start of a line.
+const INLINE_MARKER = /(?:^|[^\p{L}\p{N}])(?:user|ai)\s*[:：]/iu;
+
 export function checkText(
   text: string, problem: "empty" | "encoding" | null = null,
   limits: Limits = DEFAULT_LIMITS, labels: Labels = LABELS,
@@ -236,7 +239,7 @@ export function checkText(
   const reason: Reason | null =
     problem === "empty" || trim(text) === "" ? "empty"
     : problem === "encoding" ? "encoding"
-    : parsed.format === "unrecognized" ? "markers"
+    : parsed.format === "unrecognized" ? (INLINE_MARKER.test(text) ? "markersInline" : "markers")
     : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
     : null;
   return {

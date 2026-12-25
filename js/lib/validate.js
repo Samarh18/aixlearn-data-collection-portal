@@ -6,7 +6,7 @@ let checkLimits={...Transcript.DEFAULT_LIMITS};
 // Built-in speaker labels plus the ones the researchers added (the server sends those).
 let checkLabels=Transcript.LABELS;
 const setCheckLabels=extra=>{checkLabels={student:[...Transcript.LABELS.student,...(extra?.student||[])],model:[...Transcript.LABELS.model,...(extra?.model||[])]}};
-const REASON_KEY={empty:"vEmpty",encoding:"vEnc",markers:"vMarkers",turns:"vTurns"};
+const REASON_KEY={empty:"vEmpty",encoding:"vEnc",markers:"vMarkers",markersInline:"vMarkersInline",turns:"vTurns"};
 const turnLimits=()=>({s:checkLimits.minStudent,m:checkLimits.minModel});
 // problem comes from Transcript.decodeText() when the file is read.
 function validate(name,text,problem=null){
