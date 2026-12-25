@@ -2,7 +2,11 @@
 
 const OTHER="Other";
 // Red * on every required field; the page footer explains it.
-const STAR='<span class="star" aria-hidden="true">*</span>';
+const STAR='<span class="star" data-tipk="tipReq" aria-hidden="true">*</span>';
+// A small ticket icon for anything that earns a ticket; tapping or hovering it says so.
+const ticketMark=()=>`<span class="tki" data-tipk="tipTicket" role="img" aria-label="${esc(t("tipTicket"))}">${TICKET_ICON}</span>`;
+// The key under every student page: what the red star and the ticket icon mean.
+const legendHtml=()=>`${STAR}${esc(t("legReq"))}<span class="lgsep"></span>${ticketMark()}${esc(t("legTicket"))}`;
 const markRequired=()=>document.querySelectorAll("#app .star").forEach(s=>s.closest("label,.partners,.filesec")?.querySelectorAll("input:not(.other-input),select,.dd-btn").forEach(el=>{if(!el.closest(".proto,.howto"))el.setAttribute("aria-required","true")}));
 const selO=(id,qid,sel,oth)=>`<select id="${id}" data-other="${id}-other">${optsQ(qid,sel)}</select><input type="text" id="${id}-other" class="other-input" dir="auto" maxlength="40" placeholder="${esc(t("pleaseSpecifyOpt"))}" value="${esc(oth||"")}" ${sel===OTHER?"":"hidden"}>`;
 const otherVal=id=>$("#"+id).value===OTHER?$("#"+id+"-other").value.trim():"";

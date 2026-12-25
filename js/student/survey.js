@@ -25,7 +25,7 @@ function surveyView(){
   ${first?stepsBar("survey")
    :`<div class="sectionhead"><h2>${t("surveyTitle")}</h2><button class="btn ghost small" id="sv-cancel">${t("cancel")}</button></div>`}
   <div class="panel stack">
-   ${first?`<h2>${t("surveyTitle")}</h2>`:""}
+   ${first?`<h2>${t("surveyTitle")}${S.me&&S.me.surveyTicket?"":ticketMark()}</h2>`:""}
    <p class="muted">${t("surveyIntro")}</p>
    ${surveyQs().map(x=>svField(x,a)).join("")}
    <div id="sv-err" class="result err" role="alert" hidden></div>

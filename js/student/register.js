@@ -25,8 +25,8 @@ function registerView(){
     <label class="f"><span class="lt">${esc(q("q_prev"))}${STAR}</span><span class="ctl"><select id="rg-prev">${optsQ("q_prev",P.prev)}</select></span><span class="hint"></span></label>
     ${customFields("Profile",P.custom||{})}
    </div>
+   <label class="check"><input type="checkbox" id="c-grades" ${P.consentGrades?"checked":""}><span>${t("gradesAgree")} <span class="muted">${t("opt")}</span>${ticketMark()}</span></label>
    <label class="check"><input type="checkbox" id="c-recontact" ${P.recontact?"checked":""}><span>${t("cRecontact")} <span class="muted">${t("opt")}</span></span></label>
-   <label class="check"><input type="checkbox" id="c-grades" ${P.consentGrades?"checked":""}><span>${t("gradesAgree")} <span class="muted">(${t("gradesTicket")})</span></span></label>
    <label class="check"><input type="checkbox" id="c-remind" ${P.remind?"checked":""}><span>${t("cRemind")} <span class="muted">${t("opt")}</span></span></label>
   </div>
   <div id="rg-err" class="result err" role="alert" hidden></div>

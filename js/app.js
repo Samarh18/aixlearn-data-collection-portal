@@ -32,7 +32,7 @@ function render(){
     ${surveyQs().length?`<button data-nav="survey" ${S.step==="survey"?'aria-current="page"':""}>${LIST_ICON}<span>${esc(t("navSurvey"))}</span></button>`:""}`:""}
     <button id="st-out" class="out">${OUT_ICON}<span>${esc(t("backToSignin"))}</span></button></nav></aside>`;
  const note=$("#reqnote");note.hidden=view!=="student"||S.step==="landing";
- note.firstElementChild.innerHTML=note.hidden?"":esc(t("reqNote")).replace("*",STAR);
+ note.firstElementChild.innerHTML=note.hidden?"":legendHtml();
  document.body.classList.toggle("rwide",view!=="student"&&R.in);
  if(view==="student"){const body=renderStudent();$("#app").innerHTML=side?`<div class="stdash">${side}<div class="stmain">${body}</div></div>`:body;bindStudent()}
  else if(R.in){$("#app").innerHTML=renderResearch();bindResearch();$("#ra-out").onclick=()=>{if(LIVE){api("POST","/auth/signout",{});submissions=[];participants.length=0}R={email:"",codeSent:false,in:false};setView(RESEARCH_PATH?"research":"student")}}

@@ -74,7 +74,7 @@ function homeView(){
  const LR=S.lastResult;
  const exam=d.purpose==="Exam prep",moedB=exam&&d.moed==="Moed B";
  return `<div class="stack reg">
-  <h2>${t("uploadTitle")}</h2>
+  <h2>${t("uploadTitle")}${ticketMark()}</h2>
   <section class="tkstrip" aria-label="${esc(t("haveNow"))}">
    <div class="tkstub">
     <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
@@ -101,7 +101,7 @@ function homeView(){
     <div id="up-err" class="result err" role="alert" hidden></div>
     ${LR?`<div class="result err" role="alert"><b>${t("fileRejected")}</b>${esc(t(LR.key,LR.params))}${rejectHelpHtml()}</div>`:""}
     <div class="row"><button class="btn" id="up-submit">${t("submit")}</button></div>
-    <p class="muted reqhint">${esc(t("reqNote")).replace("*",STAR)}</p>
+    <p class="muted reqhint">${legendHtml()}</p>
    </div>`}
   <div class="panel stack">
    <h3>${t("mySubs")}</h3>

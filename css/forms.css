@@ -104,3 +104,11 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .svopts.invalid{outline:2px solid var(--bad);outline-offset:3px;border-radius:8px;box-shadow:none!important}
 .svq:has(.invalid) .lt{color:var(--bad)}
 .svnote{margin:4px 0;padding:12px 14px;border-inline-start:3px solid var(--accent);background:var(--accent-soft);border-radius:8px;font-size:14px}
+
+/* Star and ticket icon: tap or hover for what they mean; the key sits under every student page. */
+.star[data-tipk],.tki{cursor:help}
+.tki{display:inline-flex;vertical-align:middle;margin-inline:6px 2px;color:var(--ticket)}
+.tki svg{width:17px;height:17px}
+.lgsep{display:inline-block;width:18px}
+.reqnote .tki,.reqhint .tki{margin-inline:0 4px}
+#tip{position:fixed;z-index:60;max-width:240px;padding:8px 12px;border-radius:8px;background:var(--ink,#10302b);color:#fff;font-size:13px;line-height:1.4;box-shadow:0 4px 14px rgba(0,0,0,.2);pointer-events:none}

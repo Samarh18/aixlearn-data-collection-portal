@@ -18,3 +18,22 @@ function flag(els){els.forEach(el=>{el.classList.add("invalid");el.classList.rem
   ms.forEach(m=>{const n=m.target.nodeType===1?m.target:m.target.parentElement,e=n&&n.closest&&n.closest(".result.err");if(e&&!seen.has(e)){seen.add(e);react(e)}})
  }).observe(document.documentElement,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:["hidden"]});
 })();
+
+// One small box that explains the red star and the ticket icon: on hover or keyboard focus, and on tap (touch has no hover).
+(()=>{
+ let box,timer;
+ const hide=()=>{clearTimeout(timer);if(box)box.hidden=true};
+ const show=(el,hold)=>{
+  const text=t(el.dataset.tipk);if(!text)return;
+  if(!box){box=document.createElement("div");box.id="tip";box.setAttribute("role","tooltip");document.body.appendChild(box)}
+  box.textContent=text;box.hidden=false;
+  const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
+  box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+"px";
+  box.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+"px";
+  clearTimeout(timer);if(hold)timer=setTimeout(hide,3000)};
+ const at=e=>e.target.closest&&e.target.closest("[data-tipk]");
+ document.addEventListener("click",e=>{const el=at(e);if(el){e.preventDefault();show(el,true)}else hide()},true);
+ document.addEventListener("mouseover",e=>{const el=at(e);if(el)show(el,false)});
+ document.addEventListener("mouseout",e=>{if(at(e))hide()});
+ document.addEventListener("scroll",hide,true);
+})();
