@@ -4,7 +4,7 @@
 [hidden]{display:none!important}
 body{background:var(--bg);color:var(--fg);font:15px/1.6 var(--body)}
 #shell:lang(he){font-family:var(--body-he)}
-#shell:lang(ar){font-family:var(--body-ar);line-height:1.75}
+#shell:lang(ar){font-family:var(--body-ar)}
 #shell:lang(he) :is(input,select,button){font-family:var(--body-he)}
 #shell:lang(ar) :is(input,select,button){font-family:var(--body-ar)}
 .wrap{max-width:1040px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}

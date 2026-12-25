@@ -74,13 +74,13 @@ function homeView(){
  const LR=S.lastResult;
  const exam=d.purpose==="Exam prep",moedB=exam&&d.moed==="Moed B";
  return `<div class="stack reg">
-  <h2>${t("uploadTitle")}${ticketMark()}</h2>
+  <h2>${t("uploadTitle")}</h2>
   <section class="tkstrip" aria-label="${esc(t("haveNow"))}">
    <div class="tkstub">
     <span class="tk-icon" aria-hidden="true">${TICKET_ICON}</span>
     <div class="tk-body"><span class="tk-eye">${t("haveNow")}</span><span class="tk-count">${esc(tp(n))}</span><span class="tk-sub">${t("tkSub")}</span></div>
    </div>
-   <details class="howto"><summary>${t("tkHow")}</summary><ul class="tkpts">${T[lang].howTicketPts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
+   <details class="howto"><summary>${t("tkHow")}</summary><p class="tkwhen">${t("tkWhen")}</p><ul class="tkpts">${T[lang].howTicketPts.map(x=>`<li>${esc(x)}</li>`).join("")}</ul></details>
   </section>
    ${LR&&LR.ok?`<div class="panel stack">
     <div class="result ok" role="status"><b>${t("fileAccepted")}</b>${esc(t("acceptedMsg",{t:LR.turns,tp:tp(LR.tickets),x:LR.pdf?t("pdfEarned"):""}))}</div>
