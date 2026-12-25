@@ -3,7 +3,7 @@
 let questions=[
  {id:"q_year",scope:"Profile",retired:false,text:{he:"באיזו שנה בתואר אתם לומדים?",ar:"في أي سنة من دراستك أنت؟",en:"Which year of your degree are you in?"}},
  {id:"q_faculty",scope:"Profile",retired:false,text:{he:"מהי הפקולטה העיקרית שלכם?",ar:"ما هي كليتك الرئيسية؟",en:"What is your main faculty?"}},
- {id:"q_gpa",scope:"Profile",retired:false,text:{he:"מהו הממוצע המצטבר שלכם? (אם אין עדיין, הזינו 0)",ar:"ما هو معدلك التراكمي حتى الآن؟ (إن لم يكن لديك بعد، أدخل 0)",en:"What is your GPA so far? (enter 0 if none yet)"}},
+ {id:"q_gpa",scope:"Profile",retired:false,text:{he:"מהו הממוצע שלכם? (אם אין עדיין, הזינו 0)",ar:"ما هو معدلك حتى الآن؟ (إن لم يكن لديك بعد، أدخل 0)",en:"What is your GPA so far? (enter 0 if none yet)"}},
  {id:"q_prev",scope:"Profile",retired:false,text:{he:"האם השתתפתם במחקר שלנו בעבר?",ar:"هل شاركت في بحثنا من قبل؟",en:"Have you taken part in our study before?"}},
  {id:"q_course",scope:"Each upload",retired:false,text:{he:"באיזה קורס השתמשתם בכלי הבינה המלאכותית (AI)?",ar:"في أي مساق استخدمت أداة الذكاء الاصطناعي (AI)؟",en:"Which course did you use the AI tool for?"}},
  {id:"q_tool",scope:"Each upload",retired:false,text:{he:"באיזה כלי בינה מלאכותית (AI) השתמשתם בשיחה הזו?",ar:"أي أداة ذكاء اصطناعي (AI) استخدمت في هذه المحادثة؟",en:"Which AI tool did you use in this conversation?"}},

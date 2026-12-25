@@ -1,5 +1,5 @@
 // Copies the website into the folder given, set up to talk to the real server.
-// Only index.html, css, js and fonts are published: never docs/, api/ or local files.
+// Only index.html, the icons, css, js and fonts are published: never docs/, api/ or local files.
 import { cpSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 const site = fileURLToPath(new URL("../../", import.meta.url));
 const out = process.argv[2];
 if (!out) throw new Error("usage: node make-site.mjs <empty folder>");
-for (const item of ["index.html", "css", "js", "fonts"]) {
+for (const item of ["index.html", "favicon.svg", "apple-touch-icon.png", "css", "js", "fonts"]) {
   cpSync(join(site, item), join(out, item), { recursive: true, filter: from => !from.endsWith(".DS_Store") });
 }
 
