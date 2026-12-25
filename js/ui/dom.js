@@ -26,7 +26,7 @@ function flag(els){els.forEach(el=>{el.classList.add("invalid");el.classList.rem
  const show=(el,hold)=>{
   const text=t(el.dataset.tipk);if(!text)return;
   if(!box){box=document.createElement("div");box.id="tip";box.setAttribute("role","tooltip");document.body.appendChild(box)}
-  box.textContent=text;box.hidden=false;
+  box.textContent=text;box.dir=lang==="en"?"ltr":"rtl";box.lang=lang;box.hidden=false;
   const r=el.getBoundingClientRect(),w=box.offsetWidth,h=box.offsetHeight;
   box.style.left=Math.max(8,Math.min(innerWidth-w-8,r.left+r.width/2-w/2))+"px";
   box.style.top=(r.top-h-8<8?r.bottom+8:r.top-h-8)+"px";

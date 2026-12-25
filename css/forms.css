@@ -106,7 +106,7 @@ input:focus-visible,select:focus-visible,button:focus-visible,textarea:focus-vis
 .svnote{margin:4px 0;padding:12px 14px;border-inline-start:3px solid var(--accent);background:var(--accent-soft);border-radius:8px;font-size:14px}
 
 /* Star and ticket icon: tap or hover for what they mean; the key sits under every student page. */
-.star[data-tipk],.tki{cursor:help}
+.star[data-tipk],.tki{cursor:default}
 .tki{display:inline-flex;vertical-align:middle;margin-inline:6px 2px;color:var(--ticket)}
 .tki svg{width:17px;height:17px}
 .lgsep{display:inline-block;width:18px}
