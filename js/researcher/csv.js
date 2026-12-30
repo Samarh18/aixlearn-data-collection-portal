@@ -7,7 +7,9 @@ function csv(kind){
  return rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
 }
 // Rows of cells as CSV text.
-const csvOf=rows=>rows.map(r=>r.map(v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v).join(",")).join("\n");
+// Text a spreadsheet would run as a formula (starting with = + - @ or a tab) gets a leading apostrophe; plain numbers are left alone.
+const csvSafe=v=>typeof v==="string"&&/^[=+\-@\t\r]/.test(v)&&!/^[+-]?\d+(\.\d+)?$/.test(v)?"'"+v:v;
+const csvOf=rows=>rows.map(r=>r.map(v=>{v=csvSafe(v);return /[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v}).join(",")).join("\n");
 function downloadCsv(name,text){
  const a=document.createElement("a");
  a.href=URL.createObjectURL(new Blob(["\uFEFF"+text],{type:"text/csv;charset=utf-8"}));

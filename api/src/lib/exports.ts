@@ -9,9 +9,12 @@ import { countWords, decodeText, parseTranscript } from "./transcript";
 
 type Cell = string | number | boolean | null | undefined;
 
+// Text a spreadsheet would run as a formula (starting with = + - @ or a tab) gets a leading apostrophe; plain numbers are left alone.
+const safe = (s: string) => (/^[=+\-@\t\r]/.test(s) && !/^[+-]?\d+(\.\d+)?$/.test(s) ? `'${s}` : s);
+
 export const csvText = (rows: Cell[][]): string =>
   rows.map(r => r.map(v => {
-    const s = v === null || v === undefined ? "" : String(v);
+    const s = v === null || v === undefined ? "" : typeof v === "string" ? safe(v) : String(v);
     return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
   }).join(",")).join("\r\n") + (rows.length ? "\r\n" : "");
 
