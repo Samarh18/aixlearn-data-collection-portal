@@ -643,3 +643,22 @@ test("every Technion course is on the list, and researchers can add a missing on
   const s = await signIn(A);
   assert.equal((await call("POST", "/research/courses", { cookie: s, body: { ...course, num: "09990002" } })).status, 403);
 });
+
+test("many uploads at once: different conversations all save, the same one saves once, no stray files", async () => {
+  const c = await signIn("upload.c@campus.technion.ac.il"); await register(c, "Student C");
+  const before = (await storedFiles()).length;
+  psql("UPDATE questions SET required = false WHERE scope = 'Survey'");   // the questionnaire isn't what is tested here
+  const different = await Promise.all(Array.from({ length: 20 }, (_, i) => upload(c, exam, chat(`parallel-${i}`))));
+  assert.deepEqual(different.map(r => r.status), Array(20).fill(201));
+  const same = await Promise.all(Array.from({ length: 10 }, () => upload(c, exam, chat("parallel-same"))));
+  psql("UPDATE questions SET required = true WHERE scope = 'Survey' AND type <> 'note'");
+  assert.equal(same.filter(r => r.status === 201).length, 1);
+  assert.deepEqual([...new Set(same.filter(r => r.status !== 201).map(r => r.body.error))], ["vDup"]);
+  psql("UPDATE blob_deletions SET not_before = now()");
+  await call("GET", "/me", { cookie: c });
+  assert.equal(psql("SELECT count(*) FROM submissions WHERE text_sha256 IS NOT NULL AND participant_id = (SELECT id FROM participants WHERE email = 'upload.c@campus.technion.ac.il')"), "21");
+  // Every stored file belongs to a record (the losing uploads' files are removed by the clean-up).
+  const known = new Set(psql("SELECT blob_path FROM submissions UNION SELECT blob_path FROM assignment_files UNION SELECT blob_path FROM blob_deletions").split("\n"));
+  const stray = (await storedFiles()).filter(p => !known.has(p));
+  assert.deepEqual(stray, [], `stray files: ${stray.length}, started with ${before}`);
+});
