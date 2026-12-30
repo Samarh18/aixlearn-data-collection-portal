@@ -2,8 +2,10 @@ import { createHash } from "node:crypto";
 import { db } from "../db";
 import { checkText, decodeText, Labels, Limits, Result } from "./transcript";
 
-export const MAX_TEXT_BYTES = 5 * 1024 * 1024;
-export const MAX_PDF_BYTES = 20 * 1024 * 1024;
+export const MAX_TEXT_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+// A conversation and its PDF travel in one request, and Azure refuses requests over 30 MB.
+export const MAX_BOTH_BYTES = 28 * 1024 * 1024;
 
 export type Rejection = { ok: false; key: string; params?: Record<string, number> };
 export type Conversation = { ok: true; result: Result; fingerprint: Buffer };

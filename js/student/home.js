@@ -51,7 +51,7 @@ function acceptFile(name,text,problem){
  attachFile(name,text,v.turns)}
 // Counts picks so a slow answer about an earlier file is ignored; checking is true while the server looks.
 const picks={file:0,pdf:0},checking={file:false,pdf:false};
-const MAX_BYTES={file:5*1024*1024,pdf:20*1024*1024};
+const MAX_BYTES={file:25*1024*1024,pdf:25*1024*1024},MAX_BOTH=28*1024*1024;   // the two travel in one request; Azure refuses over 30 MB
 // Asks the server about a chosen file. Returns null if the answer no longer matters.
 async function serverCheck(kind,f){
  const n=++picks[kind];
@@ -183,6 +183,7 @@ function bindUploadForm(){
 async function submitLive(d){
  const form=new FormData();form.append("details",JSON.stringify(d));form.append("file",pendingFile.blob,pendingFile.name);
  const pdf=d.purpose==="Assignment"?pendingPdf:null;if(pdf)form.append("pdf",pdf.blob,pdf.name);
+ if(pdf&&pdf.blob.size+pendingFile.blob.size>MAX_BOTH)return rejectFile("vTooBigBoth",{mb:MAX_BOTH/1024/1024});
  const r=await api("POST","/submissions",form);
  if(r.error==="errSurvey"){S.me.survey={answers:S.me.survey?.answers||{},done:false};S.step="survey";render();window.scrollTo({top:0});return}
  if(r.status===401||r.status===403)return signedOut();

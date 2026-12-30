@@ -2,7 +2,6 @@
 // Counts come from the file check, so only accepted conversations with counts are included.
 
 const an=newFilter();
-const AN_MIN_COURSE_PARTICIPANTS=3,AN_TOP_COURSES=10;
 const AN_STUDENT="var(--v-s1)",AN_MODEL="var(--v-s2)";
 
 const anTop=(counts,n)=>[...counts.entries()].sort((a,b)=>b[1]-a[1]||String(a[0]).localeCompare(b[0])).slice(0,n);
@@ -103,8 +102,7 @@ function anBody(){
  const shares=people.filter(p=>p.words>0).map(p=>p.sw/p.words*100);
 
  const tools=[...new Set(list.map(toolKey))].map(t=>{const x=list.filter(s=>toolKey(s)===t);return[`${toolLabel(t)} (n=${x.length})`,vzAvg(x.map(s=>s.studentTurns)),vzAvg(x.map(s=>s.modelTurns)),x.length]}).sort((a,b)=>b[3]-a[3]);
- const courseGroups=[...new Set(list.map(courseKey))].map(c=>{const x=list.filter(s=>courseKey(s)===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).filter(g=>g.people>=AN_MIN_COURSE_PARTICIPANTS).sort((a,b)=>b.n-a.n).slice(0,AN_TOP_COURSES);
- const hidden=new Set(list.map(courseKey)).size-courseGroups.length;
+ const courseGroups=[...new Set(list.map(courseKey))].map(c=>{const x=list.filter(s=>courseKey(s)===c);return{c,n:x.length,people:new Set(x.map(s=>s.pid)).size}}).sort((a,b)=>b.n-a.n);
  const purposeRows0=[["Exam prep · Moed A",s=>s.purpose==="Exam prep"&&s.moed==="Moed A"],["Exam prep · Moed B",s=>s.purpose==="Exam prep"&&s.moed==="Moed B"],["Assignment",s=>s.purpose==="Assignment"]].map(([l,f])=>[l,list.filter(f).length]).filter(r=>r[1]);
  const purposeRows=purposeRows0.map(r=>[r[0],r[1],Math.round(r[1]/list.length*100)+"%"]);
  const labels=k=>anTop(anCount(list.flatMap(s=>s[k]||[])),10);
@@ -130,14 +128,14 @@ function anBody(){
   ${anPanel("Student share of words",`Per participant, the percentage of their words that came from them rather than the AI. Overall: ${totalWords?vzNum(vzSum(list.map(s=>s.studentWords))/totalWords*100,0):0}%. ${anSummary(shares)}`,vzHist(shares,{unit:"%",fixed:{step:10,count:10}}))}
   <div class="vgrid">
    ${anPanel("By AI tool","Average turns per conversation, from the student and from the AI.",vzPairs(tools.map(t=>t.slice(0,3)),[["Student",AN_STUDENT],["AI",AN_MODEL]]))}
-   ${anPanel("By course",`Conversations per course (when "Other" was chosen, the text the student typed), the ${AN_TOP_COURSES} largest with at least ${AN_MIN_COURSE_PARTICIPANTS} participants.${hidden>0?` ${hidden} other ${hidden===1?"course is":"courses are"} left out.`:""}`,vzBars(courseGroups.map(g=>[courseLabel(g.c),g.n,`${g.people} participants`])))}
+   ${anPanel("By course",`Conversations per course (when "Other" was chosen, the text the student typed), largest first.`,vzBars(courseGroups.map(g=>[courseLabel(g.c),g.n,`${g.people} participants`])))}
    ${anPanel("Purpose and exam sitting","Conversations in each group.",vzBars(purposeRows))}
    ${anPanel("Speaker labels, student","The 10 most used labels for the student's turns.",vzBars(labels("studentLabels")))}
    ${anPanel("Speaker labels, AI","The 10 most used labels for the AI's turns.",vzBars(labels("modelLabels")))}
    ${anPanel("Warnings from the file check","Files are accepted with these notes. The 10 most common.",warn.length?vzBars(warn):`<p class="muted">No warnings.</p>`)}
   </div></div>`)}
   ${anQuestions(list)}
-  ${anSection("an-scales","Scale questions by group",paIntro("The scale questions (such as goal reached and contribution to learning), answered with a number from 1 to 5. Each chart shows the average answer for one group, so a higher bar means students in that group said it more. A group needs at least 3 students.")+paScalesBy(list,new Map(participants.map(p=>[p.pid,p]))))}
+  ${anSection("an-scales","Scale questions by group",paIntro("The scale questions (such as goal reached and contribution to learning), answered with a number from 1 to 5. Each chart shows the average answer for one group, so a higher bar means students in that group said it more.")+paScalesBy(list,new Map(participants.map(p=>[p.pid,p]))))}
  </div>`;
 }
 

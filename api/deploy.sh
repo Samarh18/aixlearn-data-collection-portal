@@ -6,6 +6,7 @@ cd "$(dirname "$0")"
 GROUP=aixlearn-rg APP=aixlearn-api WEB=aixlearn-web
 what=${1:-all}
 work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT   # the build folders are only needed during this run
 # Start clean: files left over from deleted code would otherwise be uploaded too.
 rm -rf dist
 npm run build --silent

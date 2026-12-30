@@ -1,20 +1,41 @@
-# AIxLearn
+# AIxLearn Data Collection Portal
 
-Website for collecting the conversations Technion students have with AI tools while studying. Built by the LALD Lab. Students register once and upload conversations as `.txt` files; researchers manage everything from a dashboard.
+**A research website of the LALD Lab at the Technion – Israel Institute of Technology.**
 
-**Status: front-end prototype, backend in progress.** Opened on its own, the website runs on mock data and a reload resets everything. The backend in `api/` has the database, sign-in, registration, uploads, tickets and withdrawal, and is not deployed yet.
+AIxLearn is a research study of how students use AI tools such as ChatGPT and Gemini in their studies. Students who take part register once, upload conversations they had with an AI tool while studying, and answer a short questionnaire. Each accepted upload earns a ticket in a prize draw of BuyMe vouchers. Researchers work in a separate dashboard.
 
-## Run it
+## Notice to students and visitors
 
-No build step and no dependencies. Open `index.html` in a browser, or serve the folder:
+- **This repository is the source code of a research website. It is not the website itself, and nothing here lets you take part.**
+- **Taking part is by invitation, for Technion students only.** The link to the portal comes from the research team. Sign-in requires a Technion email address, and the portal is not open to the public.
+- **Please do not try to use, test or send data to the portal in any other way.** Uploads, sign-in attempts and registrations are recorded as research data and checked by the team. Entries made outside the study (test files, someone else's conversations, repeated or automated attempts) harm the research and may be removed.
+- **The researcher dashboard is for the research team only.** Access is limited to named researchers and every sensitive action is logged.
+- **This repository contains no participant data.** The code is published for transparency only. All names, addresses and conversations shown in the tests and examples are made up.
+- Taking part is voluntary. A participant can withdraw from the study at any time from the portal, which deletes their data.
+
+## About the study
+
+- **Who:** the LALD Lab at the Technion (<https://roll.net.technion.ac.il/>).
+- **Privacy in short:** a participant's name and ID are stored apart from their conversations. Researchers analyse conversations by a research code and do not see who wrote them. Conversations are never shared with lecturers or teaching staff.
+- **Questions about the study, or trouble with the portal:** aixlearn.research@gmail.com
+
+## For developers
+
+The code is shared so the study's methods can be inspected. No licence for reuse is granted. Please write to the team before reusing any part of it.
+
+**Stack:** a plain HTML/CSS/JavaScript front end (Hebrew, Arabic and English; the dashboard is English only) and an Azure Functions back end (TypeScript, Node 22) with PostgreSQL, Blob Storage for the files, Azure Communication Services for email, and Key Vault for secrets. `api/deploy.sh` publishes the site and the API.
+
+### Run it on your own computer
+
+Everything runs locally with made-up data, with no Azure account needed (PostgreSQL 16, Azurite and Azure Functions Core Tools are required):
 
 ```
-python3 -m http.server 8000
+cd api && npm install
+./dev.sh               # website + API at http://localhost:8000; sign-in codes are printed in the terminal
+bash test/run.sh       # the automated tests, on a throw-away database
 ```
 
-## Backend
-
-Azure Functions (TypeScript, Node 22) with PostgreSQL. `api/test/run.sh` runs the tests with a temporary database and made-up data (run `npm install` in `api/` first). To try the website connected to the backend, run `./api/dev.sh` and open http://localhost:8000: data stays on your computer and sign-in codes are printed in the terminal. To run only the API, copy `api/local.settings.example.json` to `local.settings.json`, fill it in, load `api/db/schema.sql` and `seed.sql`, then `npm start`.
+Opened on its own (without `dev.sh`), `index.html` runs as a prototype on mock data and a reload resets everything.
 
 ## Layout
 

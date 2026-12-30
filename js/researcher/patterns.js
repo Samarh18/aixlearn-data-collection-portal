@@ -1,8 +1,8 @@
 // Patterns tab: how results link together (who uses AI how, what goes with feeling the goal was reached,
 // whether longer conversations feel more useful, and so on). Averages and groups only: a group is shown only when
-// at least PA_MIN different students are in it. Scale questions are the per-conversation questions whose answers are 1 to N.
+// at least one student is in it (small groups are shown too). Scale questions are the per-conversation questions whose answers are 1 to N.
 
-const PA_MIN=3,PA_TOP=8;
+const PA_MIN=1;
 const pat=newFilter();
 
 const paScales=()=>questions.filter(x=>x.scope==="Each upload"&&!x.core&&x.type==="choice"&&x.opts.length>1&&x.opts.every(o=>/^\d+$/.test(o.v)));
@@ -13,7 +13,7 @@ const paPct=v=>v===null?"—":Math.round(v)+"%";
 const paGpaBand=g=>typeof g!=="number"?null:g<70?"Under 70":g<80?"70–79":g<90?"80–89":"90–100";
 const paLabel={tool:toolLabel,course:courseLabel};
 
-// Groups conversations by a key; a group with fewer than PA_MIN students is left out.
+// Groups conversations by a key; every group is kept, however small.
 function paGroups(list,keyOf){
  const m=new Map();
  list.forEach(s=>{const k=keyOf(s);if(k===null||k===undefined||k==="")return;let g=m.get(k);if(!g){g={k,subs:[],pids:new Set()};m.set(k,g)}g.subs.push(s);g.pids.add(s.pid)});
@@ -41,14 +41,14 @@ function paScalesBy(list,P){
  return paScales().map(x=>{
   const top=Math.max(...x.opts.map(o=>Number(o.v))),given=list.filter(s=>paNum(s,x)!==null);
   const panels=dims.map(([name,key,label])=>{
-   const groups=paByCount(paGroups(given,key)).slice(0,PA_TOP);
+   const groups=paByCount(paGroups(given,key));
    if(!groups.length)return "";
    return anPanel(`By ${name}`,`Average answer, 1 to ${top}. In brackets: conversations.`,vzBars(groups.map(g=>[label?label(g.k):g.k,vzAvg(g.subs.map(s=>paNum(s,x))),`n=${g.subs.length}`]),{avg:true,max:top}));
   }).join("");
   const lo=x.opts[0],hi=x.opts[x.opts.length-1];
   return `<h4>${esc(x.text.en)} <span class="muted" style="font-weight:400">· ${vzNum(given.length)} answers</span></h4>
    <p class="muted vsub">Students answer with a number: <b>${esc(lo.v)}</b> = ${esc(lo.en)} … <b>${esc(hi.v)}</b> = ${esc(hi.en)}. Each chart below shows the <b>average answer</b> for one group, so a higher bar means students in that group said this more.</p>
-   ${panels?`<div class="vgrid">${panels}</div>`:paEmpty(given.length?`Too few answers so far: a group needs at least ${PA_MIN} students.`:`No answers yet. Once students answer, this shows the average answer for each AI tool, purpose, year of study, faculty and course.`)}`;
+   ${panels?`<div class="vgrid">${panels}</div>`:paEmpty(given.length?`No answers yet.`:`No answers yet. Once students answer, this shows the average answer for each AI tool, purpose, year of study, faculty and course.`)}`;
  }).join("")||paEmpty("There are no 1 to 5 scale questions yet. Add them under Questions, as per-conversation multiple-choice questions whose answers are the numbers 1 to 5, and they appear here.");
 }
 
@@ -78,11 +78,11 @@ function paWho(list,P){
  return metrics.map(([title,sub,get,,fixed,unit])=>{
   const panels=dims.map(([name,key])=>{
    let gs=paPersonGroups(people,key).map(g=>({...g,v:paMean(g.rows.map(r=>get(paPersonStats(r))).filter(v=>v!==null))})).filter(g=>g.v!==null);
-   gs=name==="grade average"?gs.sort((a,b)=>gpaOrder.indexOf(a.k)-gpaOrder.indexOf(b.k)):paByCount(gs).slice(0,PA_TOP);
+   gs=name==="grade average"?gs.sort((a,b)=>gpaOrder.indexOf(a.k)-gpaOrder.indexOf(b.k)):paByCount(gs);
    return gs.length?anPanel(`By ${name}`,sub,vzBars(gs.map(g=>[g.k,Math.round(g.v*10)/10,`${g.rows.length} students`]),{avg:true,max:fixed||0,unit})):"";
   }).join("");
   return panels?`<h4>${title}</h4><div class="vgrid">${panels}</div>`:"";
- }).join("")||paEmpty(`Not enough students yet: a group needs at least ${PA_MIN}.`);
+ }).join("")||paEmpty(`No students in a group yet.`);
 }
 
 // 4. Exam sitting: Moed A and Moed B side by side.
@@ -91,7 +91,7 @@ function paSitting(list){
   const subs=list.filter(s=>s.purpose==="Exam prep"&&s.moed===m),pids=new Set(subs.map(s=>s.pid));
   return {m,subs,pids};
  });
- if(rows.some(r=>r.pids.size<PA_MIN))return paEmpty(`Each exam sitting needs at least ${PA_MIN} students with an exam-prep conversation.`);
+ if(rows.some(r=>r.pids.size<PA_MIN))return paEmpty(`Each exam sitting needs at least one student with an exam-prep conversation.`);
  const cell=(r,f)=>f(r.subs);
  const lines=[["Students",r=>vzNum(r.pids.size)],["Conversations",r=>vzNum(r.subs.length)],["Average turns per conversation",r=>vzNum(vzAvg(r.subs.map(s=>s.turns)))],
   ["Student share of words",r=>paPct(paMean(r.subs.map(paShare).filter(v=>v!==null)))],
@@ -101,8 +101,8 @@ function paSitting(list){
 
 // 5. Which tools each faculty uses (share of that faculty's conversations).
 function paToolsByFaculty(list,P){
- const faculties=paByCount(paGroups(list,s=>(P.get(s.pid)||{}).faculty||"Unknown")).slice(0,PA_TOP);
- if(!faculties.length)return paEmpty(`Not enough students yet: a faculty needs at least ${PA_MIN}.`);
+ const faculties=paByCount(paGroups(list,s=>(P.get(s.pid)||{}).faculty||"Unknown"));
+ if(!faculties.length)return paEmpty(`No students with a faculty yet.`);
  const tools=[...new Set(faculties.flatMap(g=>g.subs.map(toolKey)))];
  const total=t=>faculties.reduce((a,g)=>a+g.subs.filter(s=>toolKey(s)===t).length,0);
  tools.sort((a,b)=>total(b)-total(a));
@@ -135,7 +135,7 @@ function paQuestionnaire(list,P){
   const gs=paPersonGroups(surveyed,pid=>{const s=score(pid);return s===null?null:s<=lo?bands[0]:s<=hi?bands[1]:bands[2]});
   out.push(metricPanels("Knowledge questions: number answered correctly",`Students grouped by how many of the ${n} knowledge questions they got right (students who answered all of them).`,gs,bands));
  }
- return out.join("")?`<div class="vgrid">${out.join("")}</div>`:paEmpty(`Not enough students with questionnaire answers yet: a group needs at least ${PA_MIN}.`);
+ return out.join("")?`<div class="vgrid">${out.join("")}</div>`:paEmpty(`No students with questionnaire answers yet.`);
 }
 
 // 7. Repeat participation: how many conversations each student uploads, and whether later ones look different.
@@ -158,10 +158,10 @@ function patBody(){
  if(!list.length)return paEmpty(anPool().length?"No conversations match these filters.":"There are no analysed conversations yet. They appear here once students upload.");
  const P=new Map(participants.map(p=>[p.pid,p]));
  return `<div class="stack">
-  <p class="muted vsub">${vzNum(list.length)} conversations · ${vzNum(new Set(list.map(s=>s.pid)).size)} students. Groups with fewer than ${PA_MIN} students are not shown. The answers to the scale questions (goal reached, contribution to learning) are in the Analysis tab.</p>
+  <p class="muted vsub">${vzNum(list.length)} conversations · ${vzNum(new Set(list.map(s=>s.pid)).size)} students. The answers to the scale questions (goal reached, contribution to learning) are in the Analysis tab.</p>
   ${anSection("pa-length","Conversation length and perceived learning",paIntro("Do longer conversations, or ones where the student wrote more, go with higher answers to the scale questions? Each bar is the average answer (1 to 5) of the conversations in that band. “Student wrote under 25%” means the student’s own words were less than a quarter of all the words in the conversation. This needs students to have answered the scale questions.")+paLength(list))}
   ${anSection("pa-who","Who uses AI how",paIntro("How students differ in the way they use AI, by faculty, year of study and grade average. “Student share of words” is a percentage: how much of each conversation the student wrote themselves, averaged over the students in the group. Turns are messages.")+paWho(list,P))}
-  ${anSection("pa-sitting","Exam sitting: Moed A and Moed B",paIntro("Exam-prep conversations compared between the two sittings. Only some earlier-wave conversations recorded the sitting, and each sitting needs at least 3 students.")+paSitting(list))}
+  ${anSection("pa-sitting","Exam sitting: Moed A and Moed B",paIntro("Exam-prep conversations compared between the two sittings. Only some earlier-wave conversations recorded the sitting.")+paSitting(list))}
   ${anSection("pa-tools","Which tools each faculty uses",paIntro("For each faculty, the share of its conversations that used each AI tool; a row adds up to 100%. Conversations whose tool was not recorded (the February wave and the Moodle files) are left out.")+paToolsByFaculty(list,P))}
   ${anSection("pa-survey","Questionnaire answers and what students do",paIntro("What students said in the general questionnaire, set against what they did in the portal. Students are grouped by their answer (how often they use AI, or how many knowledge questions they got right), and each group shows how many conversations the students uploaded, how long they were, and the percentage of the words the student wrote.")+paQuestionnaire(list,P))}
   ${anSection("pa-repeat","Repeat participation",paIntro("How many conversations each student uploads, and whether a student’s later conversations are longer or shorter than their first.")+paRepeat(list))}

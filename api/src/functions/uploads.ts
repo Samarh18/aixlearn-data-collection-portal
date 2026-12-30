@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { db, transaction } from "../db";
 import { loadLabels, loadLimits } from "../lib/checks";
 import { readDetails } from "../lib/details";
-import { checkConversation, MAX_PDF_BYTES, MAX_TEXT_BYTES } from "../lib/files";
+import { checkConversation, MAX_BOTH_BYTES, MAX_PDF_BYTES, MAX_TEXT_BYTES } from "../lib/files";
 import { fail } from "../lib/http";
 import { checkPdf } from "../lib/pdf";
 import { loadQuestions } from "../lib/questions";
@@ -29,8 +29,8 @@ async function student(request: HttpRequest): Promise<Student | HttpResponseInit
 // A custom header means another website can't post here with a plain form.
 async function readForm(request: HttpRequest): Promise<Form | HttpResponseInit> {
   if (request.headers.get("x-aixlearn") !== "1") return fail(400, "badRequest");
-  if (Number(request.headers.get("content-length") ?? 0) > MAX_PDF_BYTES + MAX_TEXT_BYTES + 100_000) {
-    return fail(413, "vTooBig", { params: { mb: MAX_PDF_BYTES / 1024 / 1024 } });
+  if (Number(request.headers.get("content-length") ?? 0) > MAX_BOTH_BYTES + 100_000) {
+    return fail(413, "vTooBigBoth", { params: { mb: MAX_BOTH_BYTES / 1024 / 1024 } });
   }
   try {
     return await request.formData();
@@ -107,6 +107,7 @@ async function submit(request: HttpRequest, who: Student): Promise<HttpResponseI
   let pdf: { sha256: Buffer; textSha256: Buffer | null; bytes: Buffer } | null = null;
   if (attached) {
     if (attached.bytes.length > MAX_PDF_BYTES) return pdfTooBig();
+    if (attached.bytes.length + file.bytes.length > MAX_BOTH_BYTES) return fail(422, "vTooBigBoth", { params: { mb: MAX_BOTH_BYTES / 1024 / 1024 } });
     const checked = await checkPdf(attached.name, attached.bytes);
     if (!checked.ok) return fail(422, checked.key);
     pdf = { ...checked, bytes: attached.bytes };

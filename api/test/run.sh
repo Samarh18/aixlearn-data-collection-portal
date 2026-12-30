@@ -19,11 +19,13 @@ export AzureWebJobsStorage="$storage" STORAGE_CONNECTION="$storage" FUNCTIONS_WO
 
 azurite_pid="" func_pid=""
 stop() {
+  status=$?
   set +e  # every step must run, even if one process has already gone
   [ -n "$func_pid" ] && kill "$func_pid" 2>/dev/null
   [ -n "$azurite_pid" ] && kill "$azurite_pid" 2>/dev/null
   "$PGBIN/pg_ctl" -D "$work/pg" stop -m fast >/dev/null 2>&1
-  echo "logs: $work"
+  # The throw-away folder is removed when everything passed; after a failure it stays so the logs can be read.
+  if [ "$status" -eq 0 ]; then rm -rf "$work"; else echo "logs: $work"; fi
 }
 trap stop EXIT
 

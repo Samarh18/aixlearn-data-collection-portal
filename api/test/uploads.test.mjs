@@ -662,3 +662,17 @@ test("many uploads at once: different conversations all save, the same one saves
   const stray = (await storedFiles()).filter(p => !known.has(p));
   assert.deepEqual(stray, [], `stray files: ${stray.length}, started with ${before}`);
 });
+
+test("size limits: 25 MB for each file, 28 MB for a conversation and its PDF together", async () => {
+  const c = await signIn("upload.c@campus.technion.ac.il");
+  const filler = n => "User: q\nAI: " + "a".repeat(n) + "\nUser: thanks\n";
+  const check = text => call("POST", "/files/check", { cookie: c, form: formOf({ text }) });
+  assert.equal((await check(filler(26 * 1024 * 1024))).body.error, "vTooBig");
+  assert.equal((await check(filler(10 * 1024 * 1024))).status, 200);
+  const sheet = Buffer.concat([pdf(SHEET), Buffer.alloc(14 * 1024 * 1024)]);   // junk after the end of a valid PDF
+  const both = await upload(c, assignment, filler(15 * 1024 * 1024), sheet);
+  assert.deepEqual([both.status, both.body.error], [413, "vTooBigBoth"], "refused before reading it");
+  psql("UPDATE questions SET required = false WHERE scope = 'Survey'");   // the questionnaire isn't what is tested here
+  const close = await upload(c, assignment, filler(14 * 1024 * 1024), Buffer.concat([pdf(SHEET), Buffer.alloc(14 * 1024 * 1024 + 20_000)]));
+  assert.deepEqual([close.status, close.body.error], [422, "vTooBigBoth"], "just over the limit");
+});
