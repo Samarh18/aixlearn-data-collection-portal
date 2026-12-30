@@ -1,6 +1,15 @@
 // Calls to the server. Never throws: check .ok, and .error is a text key.
 
+// The button that was just pressed shows a spinner while its request is slow, so a press is never silent.
+let lastBtn=null,lastAt=0;
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("button");if(b){lastBtn=b;lastAt=Date.now()}},true);
 async function api(method,path,body){
+ const btn=Date.now()-lastAt<500?lastBtn:null;
+ const timer=btn&&setTimeout(()=>{btn.classList.add("working");btn.setAttribute("aria-busy","true")},200);
+ try{return await call(method,path,body)}
+ finally{if(btn){clearTimeout(timer);btn.classList.remove("working");btn.removeAttribute("aria-busy")}}
+}
+async function call(method,path,body){
  try{
   // Files go as a form; the extra header shows the request came from this site.
   const form=body instanceof FormData;
