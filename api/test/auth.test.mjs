@@ -156,7 +156,7 @@ test("researchers change the turn limits; students can't", async () => {
   assert.equal((await call("GET", "/research/checks")).status, 401);
 
   const cookie = await signIn("researcher.test@technion.ac.il", "researcher");
-  assert.deepEqual((await call("GET", "/research/checks", { cookie })).body.limits, { minStudent: 2, minModel: 1 });
+  assert.deepEqual((await call("GET", "/research/checks", { cookie })).body.limits, { minStudent: 0, minModel: 0 });
   for (const minStudent of [-1, 51, 1.5, "3"]) {
     assert.equal((await call("PUT", "/research/checks", { cookie, body: { minStudent, minModel: 1 } })).status, 400);
   }

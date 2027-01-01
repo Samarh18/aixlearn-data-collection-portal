@@ -7,9 +7,10 @@ export type Turn = [Speaker, string];
 export type Format = "A" | "B" | "unrecognized";
 export type Limits = { minStudent: number; minModel: number };
 export type Labels = { student: string[]; model: string[] };
-export type Reason = "empty" | "encoding" | "markers" | "markersInline" | "turns";
+export type Reason = "empty" | "encoding" | "markers" | "markersInline" | "noText" | "turns";
 
-export const DEFAULT_LIMITS: Limits = { minStudent: 2, minModel: 1 };
+// One message with text, from either side, is enough. Researchers can raise the minimum in the File checks tab.
+export const DEFAULT_LIMITS: Limits = { minStudent: 0, minModel: 0 };
 
 // Format A: markers anywhere in the text.
 export const USER_MARKER = "<<<USER_TURN>>>";
@@ -240,6 +241,7 @@ export function checkText(
     problem === "empty" || trim(text) === "" ? "empty"
     : problem === "encoding" ? "encoding"
     : parsed.format === "unrecognized" ? (INLINE_MARKER.test(text) ? "markersInline" : "markers")
+    : studentTurns + modelTurns === 0 ? "noText"
     : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
     : null;
   return {
@@ -261,7 +263,8 @@ export function describeRules(limits: Limits) {
       "Empty file",
       "Unreadable or garbled text (UTF-8 and Hebrew windows-1255 are accepted)",
       `No speaker markers: neither ${USER_MARKER} / ${LLM_MARKER} nor a known label at the start of a line (bold, such as **User**:, is fine)`,
-      `Fewer than ${limits.minStudent} student turn(s) or ${limits.minModel} model turn(s) with text in them`,
+      "No message with any text in it",
+      ...(limits.minStudent || limits.minModel ? [`Fewer than ${limits.minStudent} student turn(s) or ${limits.minModel} model turn(s) with text in them`] : []),
       "The same conversation was already uploaded by any student (spacing and line breaks ignored)",
     ],
     warnings: [

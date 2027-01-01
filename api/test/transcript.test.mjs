@@ -27,12 +27,14 @@ test("wrapper lines are removed from the turns", () => {
   assert.deepEqual(r.turns, [["student", "q"], ["model", "a"], ["student", "q2"]]);
 });
 
-test("minimum turns: 2 from the student and 1 from the model, adjustable", () => {
-  assert.equal(check("User: q\nAI: a\nUser: q2").reason, null);
-  assert.equal(check("User: q\nAI: a").reason, "turns");
-  assert.equal(check("User: q\nUser: q2").reason, "turns");
-  assert.equal(check("User: q\nAI:\nUser: q2").reason, "turns", "an empty reply does not count");
-  assert.equal(check("User: q\nAI: a", { minStudent: 1, minModel: 1 }).reason, null);
+test("one message with text is enough; researchers can ask for more", () => {
+  assert.equal(check("User: q").reason, null);
+  assert.equal(check("AI: a").reason, null);
+  assert.equal(check("User: q\nAI:").reason, null);
+  assert.equal(check("User:\nAI:").reason, "noText");
+  const two = { minStudent: 2, minModel: 1 };
+  assert.equal(check("User: q\nAI: a\nUser: q2", two).reason, null);
+  assert.equal(check("User: q\nAI:\nUser: q2", two).reason, "turns", "an empty reply does not count");
   assert.equal(check(chat("User", "AI"), { minStudent: 3, minModel: 1 }).reason, "turns");
 });
 

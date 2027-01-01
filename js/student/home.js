@@ -4,7 +4,7 @@ const mk=r=>esc(r).replace("{u}",'<code dir="ltr">User:</code>').replace("{a}",'
 const fileSection=()=>`<section class="filesec">
  <div class="filehead"><span class="fileicon">${DOC_ICON}</span><div><h3>${t("fileLabel")}${STAR}${ticketMark()}</h3><p class="muted">${t("fileIntro")}</p></div></div>
  <div class="must"><span class="tag">${t("reqTag")}</span><p>${mk(T[lang].reqs[1])}</p><pre dir="ltr">${esc(t("reqSample"))}</pre><p class="warn">${t("reqNoMarkers")}</p></div>
- <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}<li>${CHECK_ICON}<span>${esc(t("reqTurns",turnLimits()))}</span></li></ul>
+ <ul class="reqs">${T[lang].reqs.filter((_,i)=>i!==1).map(r=>`<li>${CHECK_ICON}<span>${mk(r)}</span></li>`).join("")}</ul>
  <label class="filepick"><input type="file" id="up-file" accept=".txt,text/plain"><span class="btn small" aria-hidden="true">${t("chooseFile")}</span><span id="up-fname" class="muted">${esc(pendingFile?pendingFile.name:t("noFileChosen"))}</span></label>
  <div id="up-file-status" role="status" hidden></div>
  <details class="howto"><summary>${t("howFile")}</summary>

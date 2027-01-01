@@ -10,7 +10,7 @@ export const MAX_BOTH_BYTES = 28 * 1024 * 1024;
 export type Rejection = { ok: false; key: string; params?: Record<string, number> };
 export type Conversation = { ok: true; result: Result; fingerprint: Buffer };
 
-const KEYS = { empty: "vEmpty", encoding: "vEnc", markers: "vMarkers", markersInline: "vMarkersInline", turns: "vTurns" } as const;
+const KEYS = { empty: "vEmpty", encoding: "vEnc", markers: "vMarkers", markersInline: "vMarkersInline", noText: "vNoText", turns: "vTurns" } as const;
 
 export async function checkConversation(name: string, bytes: Buffer, limits: Limits, labels?: Labels): Promise<Conversation | Rejection> {
   if (!/\.txt$/i.test(name)) return { ok: false, key: "vNotTxt" };

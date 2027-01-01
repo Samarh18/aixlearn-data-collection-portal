@@ -12,7 +12,8 @@ exports.parseTranscript = parseTranscript;
 exports.checkText = checkText;
 exports.checkFile = checkFile;
 exports.describeRules = describeRules;
-exports.DEFAULT_LIMITS = { minStudent: 2, minModel: 1 };
+// One message with text, from either side, is enough. Researchers can raise the minimum in the File checks tab.
+exports.DEFAULT_LIMITS = { minStudent: 0, minModel: 0 };
 // Format A: markers anywhere in the text.
 exports.USER_MARKER = "<<<USER_TURN>>>";
 exports.LLM_MARKER = "<<<LLM_TURN>>>";
@@ -241,8 +242,9 @@ function checkText(text, problem = null, limits = exports.DEFAULT_LIMITS, labels
     const reason = problem === "empty" || trim(text) === "" ? "empty"
         : problem === "encoding" ? "encoding"
             : parsed.format === "unrecognized" ? (INLINE_MARKER.test(text) ? "markersInline" : "markers")
-                : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
-                    : null;
+                : studentTurns + modelTurns === 0 ? "noText"
+                    : studentTurns < limits.minStudent || modelTurns < limits.minModel ? "turns"
+                        : null;
     return {
         ...parsed, ok: reason === null, reason,
         studentTurns, modelTurns, studentWords: words("student"), modelWords: words("model"),
@@ -260,7 +262,8 @@ function describeRules(limits) {
             "Empty file",
             "Unreadable or garbled text (UTF-8 and Hebrew windows-1255 are accepted)",
             `No speaker markers: neither ${exports.USER_MARKER} / ${exports.LLM_MARKER} nor a known label at the start of a line (bold, such as **User**:, is fine)`,
-            `Fewer than ${limits.minStudent} student turn(s) or ${limits.minModel} model turn(s) with text in them`,
+            "No message with any text in it",
+            ...(limits.minStudent || limits.minModel ? [`Fewer than ${limits.minStudent} student turn(s) or ${limits.minModel} model turn(s) with text in them`] : []),
             "The same conversation was already uploaded by any student (spacing and line breaks ignored)",
         ],
         warnings: [

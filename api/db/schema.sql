@@ -188,7 +188,7 @@ CREATE TABLE check_settings (
   updated_by        text,
   updated_at        timestamptz NOT NULL DEFAULT now()
 );
-INSERT INTO check_settings (min_student_turns, min_model_turns) VALUES (2, 1);
+INSERT INTO check_settings (min_student_turns, min_model_turns) VALUES (0, 0);
 
 -- Speaker labels the researchers added, on top of the built-in ones (see lib/transcript.ts).
 CREATE TABLE speaker_labels (
