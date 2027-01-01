@@ -357,6 +357,17 @@ test("rounds are kept by the server, one open at a time; draws are run and recor
   psql("DELETE FROM draws");
 });
 
+test("a conversation with only one side is flagged for researchers", async () => {
+  const cookie = await signIn(R, "researcher");
+  const [id, turns] = psql("SELECT id || ' ' || model_turns FROM submissions ORDER BY id LIMIT 1").split(" ");
+  const load = async () => (await call("GET", "/research/data", { cookie })).body.submissions.find(s => s.sid === `S${id.padStart(4, "0")}`);
+  assert.ok(!(await load()).warnings.includes("no AI message"));
+  psql(`UPDATE submissions SET model_turns = 0 WHERE id = ${id}`);
+  const flagged = await load();
+  psql(`UPDATE submissions SET model_turns = ${turns} WHERE id = ${id}`);
+  assert.ok(flagged.warnings.includes("no AI message"), "counted with the other warnings, also in the CSV");
+});
+
 test("weekly reminders: students who have not unsubscribed, who have not uploaded for a week, while a round is open, once a week", async () => {
   const r = await signIn(R, "researcher");
   const mails = () => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(m => m.reminder);

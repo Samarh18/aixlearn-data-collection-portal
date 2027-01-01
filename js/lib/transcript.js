@@ -267,6 +267,7 @@ function describeRules(limits) {
             "The same conversation was already uploaded by any student (spacing and line breaks ignored)",
         ],
         warnings: [
+            "No student message, or no AI message",
             "Turns do not alternate between student and model",
             "Some turns are empty",
             "A speaker label appears in the middle of a line",

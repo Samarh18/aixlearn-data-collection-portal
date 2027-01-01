@@ -26,6 +26,8 @@ export async function loadSubmissions(participantId?: string, ids?: number[]) {
   );
   const short = await shortCodeMap();
   return rows.map(r => {
+    // A conversation with only one side is accepted but flagged. Worked out here, not stored, so older files get it too.
+    const oneSided = [...(r.student_turns === 0 ? ["no student message"] : []), ...(r.model_turns === 0 ? ["no AI message"] : [])];
     const sid = sidOf(r.id), pid = `P${r.participant_id}`, course = r.course_num ?? "other", code = short.get(r.code) ?? r.code;
     return {
       sid, pid, code: r.code, short: code, course, courseText: r.course_other ?? "", tool: r.tool, toolOther: r.tool_other ?? "",
@@ -33,7 +35,7 @@ export async function loadSubmissions(participantId?: string, ids?: number[]) {
       partner: r.joint === null ? "" : r.joint ? "Yes" : "No", assignmentNo: (r.assignment_no ?? null) as number | null, date: r.day, round: r.round_id, custom: r.custom,
       source: r.source as string, task: (r.task ?? "") as string, prePortal: r.source !== "portal",
       ok: true, error: "", turns: r.turns, studentTurns: r.student_turns, modelTurns: r.model_turns,
-      studentWords: r.student_words, modelWords: r.model_words, warnings: r.warnings,
+      studentWords: r.student_words, modelWords: r.model_words, warnings: [...oneSided, ...r.warnings],
       format: r.format, studentLabels: r.student_labels, modelLabels: r.model_labels,
       file: `AIX-${sid}-${code}-${course}.txt`,
       pdf: r.pdf_id ? { id: r.pdf_id, name: `AIX-${sid}-${code}-${course}-assignment.pdf` } : null,
