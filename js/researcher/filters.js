@@ -2,12 +2,16 @@
 // The lists come from the questions and the rounds themselves, so every choice is there from the start
 // (plus anything students typed under "Other" that is in the data). The course is searched, not picked from a list.
 
-const newFilter=()=>({round:"",course:"",tool:"",purpose:"",moed:"",from:"",to:""});
+const newFilter=()=>({round:"",course:"",tool:"",purpose:"",moed:"",from:"",to:"",warn:""});
+// The file check's warnings without their counts ("2 empty turn(s)" is the kind "empty turn(s)"), so they can be filtered.
+const WARNING_KINDS=["no student message","no AI message","turns do not alternate","empty turn(s)","label(s) found mid-line, so some turns may not be split"];
+const warningKind=w=>w.replace(/^\d+ /,"");
+const hasWarning=(s,kind)=>(s.warnings||[]).some(w=>kind==="any"||warningKind(w)===kind);
 const anRoundName=r=>typeof r.name==="string"?r.name:(r.name&&r.name.en)||r.id;
 // Accepted conversations with counts from the file check.
 const anPool=()=>submissions.filter(s=>s.ok&&typeof s.studentTurns==="number");
 const convPick=f=>anPool().filter(s=>(!f.round||s.round===f.round)&&(!f.course||courseKey(s)===f.course)&&(!f.tool||toolKey(s)===f.tool)
- &&(!f.purpose||s.purpose===f.purpose)&&(!f.moed||s.moed===f.moed)&&(!f.from||s.date>=f.from)&&(!f.to||s.date<=f.to));
+ &&(!f.purpose||s.purpose===f.purpose)&&(!f.moed||s.moed===f.moed)&&(!f.from||s.date>=f.from)&&(!f.to||s.date<=f.to)&&(!f.warn||hasWarning(s,f.warn)));
 const convFiltered=f=>Object.values(f).some(Boolean);
 
 const anChoices=(id,key,label)=>{
@@ -35,6 +39,7 @@ function convFilters(f,pre){
   ${sel("moed","Exam sitting",anChoices("q_moed",s=>s.moed))}
   <label class="f"><span class="lt">From</span><span class="ctl"><input type="date" data-flt="${pre}" data-key="from" value="${esc(f.from)}"></span></label>
   <label class="f"><span class="lt">To</span><span class="ctl"><input type="date" data-flt="${pre}" data-key="to" value="${esc(f.to)}"></span></label>
+  ${pre==="sub"?sel("warn","Warnings",[["any","Any warning"],...WARNING_KINDS.map(k=>[k,k])]):""}
   <button class="linkbtn" id="${pre}-clear">Clear filters</button></div>`;
 }
 
