@@ -214,14 +214,17 @@ test("consent: the signature is required, the grades box is optional, the recont
   psql(`DELETE FROM participants WHERE email = '${C}'`);
 });
 
-test("the reminder box is saved with the profile and can be changed", async () => {
+test("a new student is on the reminder list, and saving the profile does not change that", async () => {
   const C = "student.remind@campus.technion.ac.il";
   const cookie = await signIn(C);
-  assert.equal((await call("POST", "/me", { cookie, body: { ...form, remind: true } })).body.profile.remind, true);
-  assert.equal(psql(`SELECT remind_uploads FROM participants WHERE email = '${C}'`), "t");
-  const edited = await call("PUT", "/me", { cookie, body: { ...form, remind: false } });
-  assert.equal(edited.body.profile.remind, false);
-  assert.equal(psql(`SELECT remind_uploads FROM participants WHERE email = '${C}'`), "f");
+  const subscribed = () => psql(`SELECT remind_uploads FROM participants WHERE email = '${C}'`);
+  await call("POST", "/me", { cookie, body: form });
+  assert.equal(subscribed(), "t");
+  await call("PUT", "/me", { cookie, body: { ...form, remind: false } });
+  assert.equal(subscribed(), "t", "only the link in the email unsubscribes");
+  psql(`UPDATE participants SET remind_uploads = false WHERE email = '${C}'`);
+  await call("PUT", "/me", { cookie, body: { ...form, remind: true } });
+  assert.equal(subscribed(), "f", "nor does saving subscribe them again");
   psql(`DELETE FROM participants WHERE email = '${C}'`);
 });
 

@@ -17,7 +17,7 @@ T.en={
  first:"First name",last:"Last name",idnum:"ID number",backup:"Backup email (optional)",
  consent:"Consent",
  
- cRemind:"Send me a weekly email reminding me to upload a conversation",cRecontact:"You may contact me about future studies",
+ cRecontact:"You may contact me about future studies",
  gradesAgree:"I agree to the collection of my grade transcript for the purposes of this study",tipReq:"Required: you can't continue without it.",tipTicket:"Earns a ticket in the BuyMe voucher draw.",legReq:"Required",legTicket:"Earns a ticket",opt:"(Optional)",
  background:"Background",stepSurvey:"General questionnaire",navSurvey:"General questionnaire",surveyTitle:"General questionnaire",surveyIntro:"A few general questions about how you use AI tools and what you know about them. It is needed once, and you can come back and change your answers any time.",surveySaved:"Questionnaire saved.",mSurvey:"answers to the questions marked *",errSurvey:"Please complete the general questionnaire first.",scaleHint:"Tap a dot, or drag across them, to answer",choose:"Choose…",doubleMajor:"Double major: pick one faculty.",saveContinue:"Save and continue",
  stillNeeded:"Still needed: {x}.",mId:"a 9-digit ID number",mYear:"year",mFaculty:"faculty",mCourse:"course",mTool:"AI tool",mMoed:"exam period",mReason:"Moed B reason",mFile:"a file",

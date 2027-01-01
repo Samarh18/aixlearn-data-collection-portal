@@ -63,6 +63,9 @@ if (fresh) {
 // A local database made before the signature column existed gets it now (safe to repeat).
 execFileSync(process.execPath, [join(api, "scripts/add-signature.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
 
+// Likewise the default that puts every student on the reminder list.
+execFileSync(process.execPath, [join(api, "scripts/add-unsubscribe.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
+
 // The course list is loaded (or brought up to date) on every start, also on an older local database.
 execFileSync(process.execPath, [join(api, "scripts/load-courses.mjs")], { env: { ...process.env, DATABASE_URL: database }, stdio: "inherit" });
 
@@ -74,7 +77,7 @@ const funcLog = log("func");
 children.push(spawn("func", ["start", "--port", String(API_PORT)], {
   cwd: api, stdio: ["ignore", funcLog, funcLog],
   env: { ...process.env, FUNCTIONS_WORKER_RUNTIME: "node", AzureWebJobsStorage: storage, STORAGE_CONNECTION: storage,
-    DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, PSEUDONYM_KEY: keys.pseudonym, MAIL_MODE: "local", MAIL_FILE: mailFile },
+    DATABASE_URL: database, AUTH_SECRET: keys.auth, ID_KEY: keys.id, PSEUDONYM_KEY: keys.pseudonym, MAIL_MODE: "local", MAIL_FILE: mailFile, SITE_URL: `http://localhost:${SITE_PORT}`, REMINDERS: "on" },
 }));
 children.forEach(c => c.on("error", error => { console.error(error.message); stop(); }));
 

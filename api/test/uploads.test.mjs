@@ -357,30 +357,30 @@ test("rounds are kept by the server, one open at a time; draws are run and recor
   psql("DELETE FROM draws");
 });
 
-test("weekly reminders: only students who asked, who have not uploaded for a week, while a round is open, once a week", async () => {
+test("weekly reminders: students who have not unsubscribed, who have not uploaded for a week, while a round is open, once a week", async () => {
   const r = await signIn(R, "researcher");
   const mails = () => readFileSync(process.env.MAIL_FILE, "utf8").trim().split("\n").map(l => JSON.parse(l)).filter(m => m.reminder);
   const list = async () => (await call("GET", "/research/reminders", { cookie: r })).body;
-  const counts = async () => { const { optedIn, due } = await list(); return { optedIn, due }; };
+  const counts = async () => { const { subscribed, due } = await list(); return { subscribed, due }; };
   const send = () => call("POST", "/research/reminders", { cookie: r, body: {} });
   const pid = async cookie => Number((await call("GET", "/me", { cookie })).body.pid.slice(1));
 
   assert.equal((await call("GET", "/research/reminders", { cookie: a })).status, 403);
   assert.equal((await call("POST", "/research/reminders", { cookie: a })).status, 403);
   psql("UPDATE participants SET remind_uploads = false, reminded_at = NULL");
-  assert.deepEqual(await counts(), { optedIn: 0, due: 0 });
-  assert.equal((await send()).body.sent, 0, "nobody asked");
+  assert.deepEqual(await counts(), { subscribed: 0, due: 0 });
+  assert.equal((await send()).body.sent, 0, "everyone unsubscribed");
 
-  // Both have uploaded in the last 7 days: nobody is due, even when they asked.
+  // Both have uploaded in the last 7 days: nobody is due, even when subscribed.
   psql(`UPDATE participants SET remind_uploads = true WHERE id IN (${await pid(a)}, ${await pid(b)})`);
-  assert.deepEqual(await counts(), { optedIn: 2, due: 0 });
+  assert.deepEqual(await counts(), { subscribed: 2, due: 0 });
 
-  // A's last conversation was ten days ago; B did not ask.
+  // A's last conversation was ten days ago; B unsubscribed.
   psql(`UPDATE submissions SET created_at = now() - interval '10 days' WHERE participant_id = ${await pid(a)}`);
   psql(`UPDATE participants SET remind_uploads = false WHERE id = ${await pid(b)}`);
-  assert.deepEqual(await counts(), { optedIn: 1, due: 1 });
+  assert.deepEqual(await counts(), { subscribed: 1, due: 1 });
   // The list shows why: how many conversations, when the last one was, and whether a reminder is due.
-  const [row] = (await list()).students;
+  const row = (await list()).students.find(s => s.due);
   assert.match(row.short, /^P_[0-9a-f]{8}$/);
   assert.deepEqual([row.conversations >= 1, /^\d{4}-\d{2}-\d{2}$/.test(row.lastUpload), row.remindedAt, row.due], [true, true, null, true]);
   psql("UPDATE rounds SET is_open = false");
@@ -392,12 +392,32 @@ test("weekly reminders: only students who asked, who have not uploaded for a wee
   assert.equal(mails().length, before + 1);
   assert.equal(mail.email, A);
   assert.match(mail.text, /כרטיס/, "always in Hebrew");
-  assert.match(mail.text, /בדף הפרופיל/);
+  const link = mail.text.match(/https:\/\/portal\.test\/api(\/unsubscribe\?t=\S+)/)?.[1];
+  assert.ok(link, "the email has an unsubscribe link");
   assert.match(mail.text, /aixlearn\.research@gmail\.com/, "the team address");
   assert.equal((await send()).body.sent, 0, "not twice in the same week");
   assert.equal((await counts()).due, 0);
   psql(`UPDATE participants SET reminded_at = now() - interval '8 days' WHERE id = ${await pid(a)}`);
   assert.equal((await counts()).due, 1, "a week later they are due again");
+
+  // The link works without signing in. Opening it changes nothing; pressing the button does.
+  const api = process.env.API, id = await pid(a);
+  const subscribed = () => psql(`SELECT remind_uploads FROM participants WHERE id = ${id}`);
+  assert.equal((await fetch(api + link)).status, 200);
+  assert.equal(subscribed(), "t", "opening the link is not enough");
+  const forged = link.replace(`t=${id}.`, `t=${await pid(b)}.`);
+  assert.equal((await fetch(api + forged, { method: "POST" })).status, 400, "a link only works for its own student");
+  assert.equal((await fetch(`${api}/unsubscribe`, { method: "POST" })).status, 400);
+  const form = { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: "" };
+  assert.equal((await fetch(api + link, form)).status, 200);
+  assert.equal(subscribed(), "f");
+  assert.equal((await counts()).due, 0, "no more reminders");
+  assert.equal((await list()).students.find(s => s.pid === `P${id}`).subscribed, false, "still listed, as unsubscribed");
+
+  // Someone who took part in an earlier wave and registered again is reminded like everyone else.
+  psql(`UPDATE participants SET remind_uploads = true, legacy_source = 'qualtrics' WHERE id = ${id}`);
+  assert.equal((await counts()).due, 1);
+  psql(`UPDATE participants SET legacy_source = NULL WHERE id = ${id}`);
   psql("UPDATE participants SET remind_uploads = false, reminded_at = NULL");
   psql(`UPDATE submissions SET created_at = now() WHERE participant_id = ${await pid(a)}`);
 });

@@ -14,3 +14,14 @@ export function mayEnter(email: string): boolean {
 export function isTestStudent(email: string): boolean {
   return (process.env.TEST_STUDENT_EMAILS ?? "").toLowerCase().split(",").some(a => a.trim() !== "" && a.trim() === email);
 }
+
+// Who gets upload reminders (the REMINDERS app setting). Off unless set, so nothing goes out before launch:
+// "on" for every subscribed student, or a comma-separated list of addresses to try it on those only.
+export function reminderMode(): "off" | "test" | "on" {
+  const value = (process.env.REMINDERS ?? "").trim().toLowerCase();
+  return value === "on" ? "on" : value.includes("@") ? "test" : "off";
+}
+export function mayRemind(email: string): boolean {
+  const mode = reminderMode();
+  return mode === "on" || (mode === "test" && (process.env.REMINDERS ?? "").toLowerCase().split(",").some(a => a.trim() === email));
+}

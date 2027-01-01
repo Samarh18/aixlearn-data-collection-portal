@@ -61,7 +61,7 @@ CREATE TABLE participants (
   email        text UNIQUE CHECK (email = lower(email)),
   code         text NOT NULL UNIQUE CHECK (code ~ '^P_[0-9a-f]{64}$'),   -- research code, see lib/secrets.ts
   joined_round text REFERENCES rounds,
-  remind_uploads boolean NOT NULL DEFAULT false,   -- agreed to weekly emails reminding them to upload
+  remind_uploads boolean NOT NULL DEFAULT true,    -- weekly upload reminders; false once they unsubscribe from an email
   reminded_at    timestamptz,                      -- the last reminder sent
   legacy_source text CHECK (legacy_source IN ('qualtrics','moodle')),    -- set for people who only exist from an earlier wave
   created_at   timestamptz NOT NULL DEFAULT now()

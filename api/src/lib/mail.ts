@@ -1,6 +1,7 @@
 import { EmailClient } from "@azure/communication-email";
 import { InvocationContext } from "@azure/functions";
 import { appendFile } from "node:fs/promises";
+import { unsubscribeUrl } from "./unsubscribe";
 
 export type Language = "he" | "ar" | "en";
 
@@ -97,7 +98,7 @@ let client: EmailClient | undefined;
 // The weekly reminder to upload. Hebrew only. Plain, with no images. The address of
 // the site is added as plain text when SITE_URL is set.
 const TEAM_EMAIL = "aixlearn.research@gmail.com";
-type ReminderWords = { subject: string; hi: string; lines: string[]; link: string; sign: string; contact: string; stop: string };
+type ReminderWords = { subject: string; hi: string; lines: string[]; link: string; sign: string; contact: string; stop: string; unsubscribe: string };
 const REMINDER: ReminderWords = {
     subject: "\u200Fתזכורת מצוות AIxLearn\u200F",
     hi: "היי!",
@@ -107,13 +108,14 @@ const REMINDER: ReminderWords = {
     link: "כניסה לאתר",
     sign: "תודה שאתם חלק מהמחקר, זה עוזר לנו מאוד!\nצוות AIxLearn",
     contact: "שאלות או בעיה? אפשר לכתוב לנו:",
-    stop: "אפשר להפסיק לקבל תזכורות בכל עת בדף הפרופיל.",
+    stop: "לא רוצים לקבל תזכורות?",
+    unsubscribe: "הסרה מרשימת התפוצה",
 };
 
-export function reminderMail(siteUrl = process.env.SITE_URL ?? "") {
+export function reminderMail(unsubscribe: string, siteUrl = process.env.SITE_URL ?? "") {
   const w = REMINDER, language = "he", dir = "rtl", align = "right";
   const url = siteUrl.startsWith("https://") ? siteUrl : "";
-  const body = [w.hi, ...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.sign, `${w.contact} ${TEAM_EMAIL}`, w.stop].join("\n\n");
+  const body = [w.hi, ...w.lines, ...(url ? [`${w.link}: ${url}`] : []), w.sign, `${w.contact} ${TEAM_EMAIL}`, `${w.stop} ${w.unsubscribe}: ${unsubscribe}`].join("\n\n");
   const font = "-apple-system,'Segoe UI',Roboto,Arial,'Noto Sans Hebrew','Noto Sans Arabic',sans-serif";
   const para = (s: string, extra = "") => `<p dir="${dir}" style="margin:0 0 14px;font-size:15px;line-height:1.6;text-align:${align};${extra}">${s}</p>`;
   const [intro, noticed, tickets] = w.lines;
@@ -135,7 +137,7 @@ export function reminderMail(siteUrl = process.env.SITE_URL ?? "") {
   </td></tr>
   <tr><td dir="${dir}" style="padding:4px 28px 24px;text-align:${align};border-top:1px solid #e3ebe8;">
    <p dir="${dir}" style="margin:16px 0 8px;font-size:14px;line-height:1.6;color:#5a6a66;text-align:${align};">${w.contact} <a href="mailto:${TEAM_EMAIL}" style="color:#0b6b5c;">${TEAM_EMAIL}</a></p>
-   <p dir="${dir}" style="margin:0;font-size:13px;line-height:1.6;color:#7b8985;text-align:${align};">${w.stop}</p>
+   <p dir="${dir}" style="margin:0;font-size:13px;line-height:1.6;color:#7b8985;text-align:${align};">${w.stop} <a href="${unsubscribe}" style="color:#0b6b5c;">${w.unsubscribe}</a></p>
   </td></tr>
  </table>
 </td></tr></table>
@@ -143,8 +145,11 @@ export function reminderMail(siteUrl = process.env.SITE_URL ?? "") {
   return { subject: w.subject, body, html };
 }
 
-export async function sendReminder(email: string, context: Pick<InvocationContext, "log">): Promise<void> {
-  const mail = reminderMail();
+export async function sendReminder(email: string, participantId: string, context: Pick<InvocationContext, "log">): Promise<void> {
+  // A reminder must always offer a way out, so without the site's address nothing is sent.
+  const siteUrl = process.env.SITE_URL ?? "";
+  if (!/^(https:\/\/|http:\/\/localhost[:/])/.test(siteUrl)) throw new Error("SITE_URL must be set: the unsubscribe link needs it");
+  const mail = reminderMail(unsubscribeUrl(siteUrl, participantId));
   if (process.env.MAIL_MODE === "local" && !process.env.WEBSITE_SITE_NAME) {
     context.log(`LOCAL MAIL to ${email}: ${mail.subject}\n${mail.body}`);
     if (process.env.MAIL_FILE) await appendFile(process.env.MAIL_FILE, JSON.stringify({ email, reminder: true, text: mail.body }) + "\n");
